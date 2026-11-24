@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
+import '../../planner/models.dart';
 import '../../state/planner_controller.dart';
 import '../shared.dart';
+import 'suggest_time_screen.dart';
 import 'weekly_summary_card.dart';
 
 class ScheduleScreen extends StatelessWidget {
@@ -108,6 +110,76 @@ class ScheduleScreen extends StatelessWidget {
                 color: colors.warningBg,
                 icon: 'imgAlertCircle',
               ),
+            Builder(
+              builder: (context) {
+                if (!planner.needsReschedule) return const SizedBox.shrink();
+                final missedSessions = sessions
+                    .where((s) => s.status == SessionStatus.missed)
+                    .toList();
+                if (missedSessions.isEmpty) return const SizedBox.shrink();
+                final latestMissed = missedSessions.last;
+                final task = planner.taskById(latestMissed.taskId);
+                if (task == null || task.remainingMinutes <= 0) {
+                  return const SizedBox.shrink();
+                }
+                final locked = planner.isPending || planner.isOfflineSnapshot;
+                final missedMinutes = latestMissed.endsAt
+                    .difference(latestMissed.startsAt)
+                    .inMinutes;
+                return PaperCard(
+                  key: const Key('missed-recovery-card'),
+                  color: colors.infoBg,
+                  padding: const EdgeInsets.all(AppLayout.space16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionHeader(
+                        title: 'Pulihkan rencana sesi terlewat',
+                        subtitle:
+                            'Sesi ${task.title} ($missedMinutes mnt) terlewat. Pilih cara memulihkan sisa ${task.remainingMinutes} menit sebelum tenggat.',
+                      ),
+                      const SizedBox(height: AppLayout.space12),
+                      Wrap(
+                        spacing: AppLayout.space8,
+                        runSpacing: AppLayout.space8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: locked || planner.hasStartedPlanned
+                                ? null
+                                : () async {
+                                    final ok = await planner.generatePreview();
+                                    if (ok && context.mounted) {
+                                      context.push('/schedule/preview');
+                                    }
+                                  },
+                            icon: const DesignIcon('imgCalendar', size: 16),
+                            label: const Text('Sebar ke slot tersisa'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: locked
+                                ? null
+                                : () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => SuggestTimeScreen(
+                                          planner: planner,
+                                          task: task,
+                                          unallocatedMinutes: missedMinutes,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                            icon: const DesignIcon('imgClock', size: 16),
+                            label: const Text('Cari slot pengganti'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             ErrorNotice(planner.error),
             WeeklySummaryCard(planner: planner),
             if (sessions.isEmpty)

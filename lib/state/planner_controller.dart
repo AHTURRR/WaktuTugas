@@ -8,6 +8,8 @@ import '../data/local_reminder_service.dart';
 import '../data/onboarding_storage.dart';
 import '../data/planner_api.dart';
 import '../data/session_timer_service.dart';
+import '../planner/crunch_index.dart';
+import '../planner/estimation_calibration.dart';
 import '../planner/fixtures.dart';
 import '../planner/models.dart';
 import '../planner/schedule.dart';
@@ -45,6 +47,8 @@ class PlannerController extends ChangeNotifier {
   final OnboardingStorage? onboardingStorage;
   final LocalSessionReminderService? reminderService;
   late final SessionTimerService _timerService;
+  late final FocusHistoryStorage _focusHistoryStorage;
+  List<FocusHistoryRecord> _focusHistory = const [];
   final VoidCallback? onUnauthenticated;
   bool _onboardingFinished = false;
   bool get isOnboardingFinished => _onboardingFinished;
@@ -64,6 +68,7 @@ class PlannerController extends ChangeNotifier {
     this.onboardingStorage,
     this.reminderService,
     SessionTimerService? timerService,
+    FocusHistoryStorage? focusHistoryStorage,
     String? userId,
     this.onUnauthenticated,
     Stream<List<ConnectivityResult>>? connectivityStream,
@@ -77,10 +82,12 @@ class PlannerController extends ChangeNotifier {
           storage: MemorySessionTimerStorage(),
           clock: () => now,
         );
+    _focusHistoryStorage = focusHistoryStorage ?? MemoryFocusHistoryStorage();
     _connectivitySub = connectivityStream?.listen(_onConnectivityChanged);
     unawaited(loadOnboardingState());
     unawaited(_loadAndSyncReminders());
     unawaited(_loadAndReconcileTimer());
+    unawaited(_loadFocusHistory());
   }
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
@@ -182,6 +189,39 @@ class PlannerController extends ChangeNotifier {
     return duration;
   }
 
+  List<FocusHistoryRecord> get focusHistory => List.unmodifiable(_focusHistory);
+
+  EstimationCalibration? estimationCalibration({String? course}) {
+    const calibrator = EstimationCalibrator();
+    return calibrator.calibrate(
+      records: _focusHistory,
+      snapshot: snapshot,
+      course: course,
+    );
+  }
+
+  DeadlineCrunchReport get deadlineCrunch =>
+      analyzeDeadlineCrunch(snapshot, now);
+
+  Future<void> _loadFocusHistory() async {
+    final epoch = _authEpoch;
+    final key = _onboardingKey;
+    final loaded = await _focusHistoryStorage.read(key);
+    if (_authEpoch != epoch || _onboardingKey != key) return;
+    _focusHistory = loaded;
+    notifyListeners();
+  }
+
+  Future<void> _appendFocusRecord(FocusHistoryRecord record) async {
+    final updated = [
+      ..._focusHistory.where((r) => r.sessionId != record.sessionId),
+      record,
+    ];
+    _focusHistory = updated;
+    await _focusHistoryStorage.write(_onboardingKey, updated);
+    notifyListeners();
+  }
+
   Future<void> loadOnboardingState() async {
     final storage = onboardingStorage;
     if (storage == null) return;
@@ -232,7 +272,9 @@ class PlannerController extends ChangeNotifier {
           Future<void>.value(),
     );
     _timerService.resetMemoryOnSignOut();
+    _focusHistory = const [];
     unawaited(_loadAndReconcileTimer());
+    unawaited(_loadFocusHistory());
   }
 
   Task? taskById(String id) =>
@@ -264,7 +306,9 @@ class PlannerController extends ChangeNotifier {
           Future<void>.value(),
     );
     _timerService.resetMemoryOnSignOut();
+    _focusHistory = const [];
     unawaited(_loadAndReconcileTimer());
+    unawaited(_loadFocusHistory());
   }
 
   void clear() {
@@ -283,6 +327,7 @@ class PlannerController extends ChangeNotifier {
     notifyListeners();
     unawaited(reminderService?.onSignedOutOrSwitched());
     _timerService.resetMemoryOnSignOut();
+    _focusHistory = const [];
   }
 
   Future<bool> fetchSnapshot({
@@ -343,6 +388,7 @@ class PlannerController extends ChangeNotifier {
       }
       await _loadAndSyncReminders();
       await _loadAndReconcileTimer();
+      await _loadFocusHistory();
       return true;
     } on PlannerApiException catch (e) {
       if (_authEpoch != reqEpoch || _userId != resolvedUserId) {
@@ -537,6 +583,7 @@ class PlannerController extends ChangeNotifier {
     required String? course,
     required DateTime deadline,
     required int remaining,
+    FocusMode? focusMode,
     int? expectedRevision,
   }) {
     final api = this.api;
@@ -570,6 +617,7 @@ class PlannerController extends ChangeNotifier {
         remainingMinutes: remaining,
         createdAt: existing?.createdAt ?? now,
         subtasks: existing?.subtasks ?? const <Subtask>[],
+        focusMode: focusMode ?? existing?.focusMode ?? FocusMode.standard,
       );
       _replace(
         tasks: [
@@ -884,10 +932,16 @@ class PlannerController extends ChangeNotifier {
     SessionStatus status,
     int? remainingAfter, {
     int? expectedRevision,
-  }) {
+    int? measuredFocusMinutes,
+  }) async {
+    final sessionBefore = sessionById(id);
+    final taskBefore = sessionBefore == null
+        ? null
+        : taskById(sessionBefore.taskId);
     final api = this.api;
+    late final bool ok;
     if (api != null && !_demoMode) {
-      return _runApi(
+      ok = await _runApi(
         (revision) => api.recordProgress(
           sessionId: id,
           status: status,
@@ -895,48 +949,76 @@ class PlannerController extends ChangeNotifier {
           expectedRevision: expectedRevision ?? revision,
         ),
       );
+    } else {
+      ok = await _run(() {
+        _checkRevision(expectedRevision);
+        final session = sessionById(id);
+        if (session == null) throw StateError('Sesi tidak ditemukan.');
+        if (session.status != SessionStatus.planned) {
+          throw StateError('Sesi sudah ditutup.');
+        }
+        if (session.startsAt.isAfter(now)) {
+          throw StateError('Sesi belum mulai.');
+        }
+        require(
+          status == SessionStatus.completed || status == SessionStatus.missed,
+          'Pilih selesai atau terlewat.',
+        );
+        require(
+          status == SessionStatus.completed
+              ? remainingAfter != null && remainingAfter >= 0
+              : remainingAfter == null,
+          'Sisa aktual harus bilangan bulat nonnegatif.',
+        );
+        final closed = PlannerSession(
+          id: session.id,
+          taskId: session.taskId,
+          startsAt: session.startsAt,
+          endsAt: session.endsAt,
+          status: status,
+          remainingAfter: remainingAfter,
+          closedAt: now,
+        );
+        _replace(
+          sessions: [
+            for (final s in snapshot.sessions)
+              if (s.id == id) closed else s,
+          ],
+          tasks: [
+            for (final t in snapshot.tasks)
+              if (t.id == session.taskId && status == SessionStatus.completed)
+                t.withRemaining(remainingAfter!)
+              else
+                t,
+          ],
+        );
+      });
     }
-    return _run(() {
-      _checkRevision(expectedRevision);
-      final session = sessionById(id);
-      if (session == null) throw StateError('Sesi tidak ditemukan.');
-      if (session.status != SessionStatus.planned) {
-        throw StateError('Sesi sudah ditutup.');
-      }
-      if (session.startsAt.isAfter(now)) throw StateError('Sesi belum mulai.');
-      require(
-        status == SessionStatus.completed || status == SessionStatus.missed,
-        'Pilih selesai atau terlewat.',
+    if (ok &&
+        status == SessionStatus.completed &&
+        sessionBefore != null &&
+        taskBefore != null &&
+        remainingAfter != null) {
+      final plannedMinutes = sessionBefore.endsAt
+          .difference(sessionBefore.startsAt)
+          .inMinutes;
+      final actualMinutes =
+          (measuredFocusMinutes != null && measuredFocusMinutes > 0)
+          ? measuredFocusMinutes
+          : plannedMinutes;
+      await _appendFocusRecord(
+        FocusHistoryRecord(
+          sessionId: sessionBefore.id,
+          taskId: sessionBefore.taskId,
+          course: taskBefore.course,
+          actualMinutes: actualMinutes,
+          remainingBefore: taskBefore.remainingMinutes,
+          remainingAfter: remainingAfter,
+          recordedAtUtc: now,
+        ),
       );
-      require(
-        status == SessionStatus.completed
-            ? remainingAfter != null && remainingAfter >= 0
-            : remainingAfter == null,
-        'Sisa aktual harus bilangan bulat nonnegatif.',
-      );
-      final closed = PlannerSession(
-        id: session.id,
-        taskId: session.taskId,
-        startsAt: session.startsAt,
-        endsAt: session.endsAt,
-        status: status,
-        remainingAfter: remainingAfter,
-        closedAt: now,
-      );
-      _replace(
-        sessions: [
-          for (final s in snapshot.sessions)
-            if (s.id == id) closed else s,
-        ],
-        tasks: [
-          for (final t in snapshot.tasks)
-            if (t.id == session.taskId && status == SessionStatus.completed)
-              t.withRemaining(remainingAfter!)
-            else
-              t,
-        ],
-      );
-    });
+    }
+    return ok;
   }
 
   List<String> get invalidPlannedIds {

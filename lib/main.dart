@@ -11,6 +11,7 @@ import 'data/planner_api.dart';
 import 'data/session_timer_service.dart';
 import 'data/supabase_client.dart';
 import 'data/whatsapp_api.dart';
+import 'planner/estimation_calibration.dart';
 import 'state/auth_controller.dart';
 import 'state/planner_controller.dart';
 
@@ -47,6 +48,7 @@ Future<void> main() async {
     onboardingStorage: const SecureOnboardingStorage(preferences),
     reminderService: reminderService,
     timerService: timerService,
+    focusHistoryStorage: const SecureFocusHistoryStorage(preferences),
     userId: auth.userId,
     onUnauthenticated: auth.handleUnauthenticated,
     connectivityStream: SupabaseConfig.isConfigured

@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../planner/models.dart';
 import '../../state/planner_controller.dart';
 import '../shared.dart';
+import 'suggest_time_screen.dart';
 
 class SessionScreen extends StatefulWidget {
   final PlannerController planner;
@@ -25,8 +26,10 @@ class _SessionScreenState extends State<SessionScreen>
   bool recording = false;
   bool timerBusy = false;
   Duration? recordedFocusDuration;
+  final Set<String> committedSubtaskIds = <String>{};
+  final Set<String> completedSubtaskIds = <String>{};
   Timer? _ticker;
-  late final int revision;
+  late int revision;
   @override
   void initState() {
     super.initState();
@@ -125,13 +128,44 @@ class _SessionScreenState extends State<SessionScreen>
     if (status == SessionStatus.completed && !form.currentState!.validate()) {
       return;
     }
+    if (status == SessionStatus.completed && completedSubtaskIds.isNotEmpty) {
+      final session = widget.planner.sessionById(widget.sessionId);
+      final task = session == null
+          ? null
+          : widget.planner.taskById(session.taskId);
+      if (task != null) {
+        for (final sub in task.subtasks) {
+          if (completedSubtaskIds.contains(sub.id) && !sub.isCompleted) {
+            final subOk = await widget.planner.saveSubtask(
+              taskId: task.id,
+              subtaskId: sub.id,
+              title: sub.title,
+              isCompleted: true,
+              expectedRevision: revision,
+            );
+            if (!subOk) return;
+            revision = widget.planner.snapshot.revision;
+          }
+        }
+      }
+    }
+    final measuredMinutes = recordedFocusDuration == null
+        ? null
+        : (recordedFocusDuration!.inSeconds / 60).round();
     final ok = await widget.planner.recordProgress(
       widget.sessionId,
       status,
       status == SessionStatus.completed ? int.parse(remaining.text) : null,
       expectedRevision: revision,
+      measuredFocusMinutes: measuredMinutes,
     );
-    if (ok && mounted) context.pop();
+    if (ok && mounted) {
+      if (GoRouter.maybeOf(context) != null) {
+        context.pop();
+      } else {
+        Navigator.of(context).maybePop();
+      }
+    }
   }
 
   @override
@@ -394,6 +428,55 @@ class _SessionScreenState extends State<SessionScreen>
                                   ],
                                 ],
                               ),
+                              if (task != null &&
+                                  task.subtasks.any((sub) => !sub.isCompleted)) ...[
+                                const SizedBox(height: AppLayout.space12),
+                                const Divider(height: 1),
+                                const SizedBox(height: AppLayout.space8),
+                                Text(
+                                  'Kontrak fokus · target subtugas sesi ini',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.inkSecondary,
+                                      ),
+                                ),
+                                const SizedBox(height: AppLayout.space4),
+                                Material(
+                                  type: MaterialType.transparency,
+                                  child: Column(
+                                    children: [
+                                      for (final sub in task.subtasks.where(
+                                        (st) => !st.isCompleted,
+                                      ))
+                                        CheckboxListTile(
+                                          key: Key('commit-subtask-${sub.id}'),
+                                          contentPadding: EdgeInsets.zero,
+                                          dense: true,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          title: Text(sub.title),
+                                          value: committedSubtaskIds.contains(
+                                            sub.id,
+                                          ),
+                                          onChanged: locked
+                                              ? null
+                                              : (checked) => setState(() {
+                                                  if (checked == true) {
+                                                    committedSubtaskIds.add(
+                                                      sub.id,
+                                                    );
+                                                  } else {
+                                                    committedSubtaskIds.remove(
+                                                      sub.id,
+                                                    );
+                                                  }
+                                                }),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ],
                         ),
@@ -440,6 +523,63 @@ class _SessionScreenState extends State<SessionScreen>
                       ],
                     ),
                   ),
+                  if (s.status == SessionStatus.missed &&
+                      task != null &&
+                      task.remainingMinutes > 0)
+                    PaperCard(
+                      key: const Key('session-missed-recovery'),
+                      color: colors.infoBg,
+                      padding: const EdgeInsets.all(AppLayout.space16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SectionHeader(
+                            title: 'Pulihkan rencana',
+                            subtitle:
+                                'Sebar ulang sisa ${task.remainingMinutes} menit ke slot tersisa atau cari waktu pengganti.',
+                          ),
+                          const SizedBox(height: AppLayout.space12),
+                          Wrap(
+                            spacing: AppLayout.space8,
+                            runSpacing: AppLayout.space8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: locked || p.hasStartedPlanned
+                                    ? null
+                                    : () async {
+                                        final ok = await p.generatePreview();
+                                        if (ok && context.mounted) {
+                                          context.push('/schedule/preview');
+                                        }
+                                      },
+                                icon: const DesignIcon('imgCalendar', size: 16),
+                                label: const Text('Sebar ke slot tersisa'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: locked
+                                    ? null
+                                    : () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => SuggestTimeScreen(
+                                              planner: p,
+                                              task: task,
+                                              unallocatedMinutes: s.endsAt
+                                                  .difference(s.startsAt)
+                                                  .inMinutes,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                icon: const DesignIcon('imgClock', size: 16),
+                                label: const Text('Cari slot pengganti'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                 ] else if (recording && canClose) ...[
                   PaperCard(
                     padding: const EdgeInsets.all(16),
@@ -487,6 +627,117 @@ class _SessionScreenState extends State<SessionScreen>
                           ),
                         ],
                         const SizedBox(height: AppLayout.space16),
+                        if (task != null &&
+                            committedSubtaskIds.isNotEmpty &&
+                            task.subtasks.any(
+                              (st) =>
+                                  !st.isCompleted &&
+                                  committedSubtaskIds.contains(st.id),
+                            )) ...[
+                          Builder(
+                            builder: (context) {
+                              final incomplete = task.subtasks
+                                  .where((st) => !st.isCompleted)
+                                  .toList();
+                              final committed = incomplete
+                                  .where(
+                                    (st) => committedSubtaskIds.contains(st.id),
+                                  )
+                                  .toList();
+                              final newlyDone = committed
+                                  .where(
+                                    (st) => completedSubtaskIds.contains(st.id),
+                                  )
+                                  .length;
+                              final remainingAfterRatio =
+                                  incomplete.isEmpty || newlyDone == 0
+                                  ? null
+                                  : ((task.remainingMinutes *
+                                                (incomplete.length -
+                                                    newlyDone)) /
+                                            incomplete.length)
+                                        .round();
+                              return Container(
+                                key: const Key('subtask-commitment-review'),
+                                margin: const EdgeInsets.only(
+                                  bottom: AppLayout.space16,
+                                ),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceMuted,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Konfirmasi target subtugas',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: colors.ink,
+                                          ),
+                                    ),
+                                    Material(
+                                      type: MaterialType.transparency,
+                                      child: Column(
+                                        children: [
+                                          for (final sub in committed)
+                                            CheckboxListTile(
+                                              key: Key(
+                                                'confirm-subtask-${sub.id}',
+                                              ),
+                                              contentPadding: EdgeInsets.zero,
+                                              dense: true,
+                                              controlAffinity:
+                                                  ListTileControlAffinity
+                                                      .leading,
+                                              title: Text(sub.title),
+                                              value: completedSubtaskIds
+                                                  .contains(sub.id),
+                                              onChanged: locked
+                                                  ? null
+                                                  : (checked) => setState(() {
+                                                      if (checked == true) {
+                                                        completedSubtaskIds.add(
+                                                          sub.id,
+                                                        );
+                                                      } else {
+                                                        completedSubtaskIds
+                                                            .remove(sub.id);
+                                                      }
+                                                    }),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (remainingAfterRatio != null)
+                                      Align(
+                                        alignment:
+                                            AlignmentDirectional.centerEnd,
+                                        child: TextButton(
+                                          key: const Key(
+                                            'apply-proportional-remaining',
+                                          ),
+                                          onPressed: locked
+                                              ? null
+                                              : () => setState(() {
+                                                  remaining.text =
+                                                      '$remainingAfterRatio';
+                                                }),
+                                          child: Text(
+                                            'Pakai saran sisa ($remainingAfterRatio mnt)',
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                         const SectionHeader(
                           title: 'Berapa menit yang masih dibutuhkan?',
                         ),

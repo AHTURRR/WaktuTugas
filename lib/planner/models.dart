@@ -113,12 +113,23 @@ class Subtask {
   );
 }
 
+enum FocusMode {
+  standard('Standar', 1),
+  deep('Fokus mendalam (≥ 45 mnt)', 45),
+  light('Cicilan ringan (15–30 mnt)', 1);
+
+  final String label;
+  final int minSlotMinutes;
+  const FocusMode(this.label, this.minSlotMinutes);
+}
+
 class Task {
   final String id, title;
   final String? course;
   final DateTime deadlineAt, createdAt;
   final int remainingMinutes;
   final List<Subtask> subtasks;
+  final FocusMode focusMode;
   Task({
     required this.id,
     required String title,
@@ -127,6 +138,7 @@ class Task {
     required this.remainingMinutes,
     required DateTime createdAt,
     List<Subtask> subtasks = const <Subtask>[],
+    this.focusMode = FocusMode.standard,
   }) : title = title.trim(),
        deadlineAt = deadlineAt.toUtc(),
        createdAt = createdAt.toUtc(),
@@ -169,6 +181,9 @@ class Task {
       subtasks: j['subtasks'] == null
           ? const <Subtask>[]
           : jsonList(j, 'subtasks', Subtask.fromJson),
+      focusMode: j['focus_mode'] == null
+          ? FocusMode.standard
+          : parseEnum(FocusMode.values, textField(j, 'focus_mode'), (v) => v.name),
     );
   }
   Json toJson() => {
@@ -179,6 +194,7 @@ class Task {
     'remaining_minutes': remainingMinutes,
     'created_at': createdAt.toIso8601String(),
     'subtasks': subtasks.map((s) => s.toJson()).toList(),
+    if (focusMode != FocusMode.standard) 'focus_mode': focusMode.name,
   };
   Task withRemaining(int minutes) => Task(
     id: id,
@@ -188,6 +204,7 @@ class Task {
     remainingMinutes: minutes,
     createdAt: createdAt,
     subtasks: subtasks,
+    focusMode: focusMode,
   );
   Task withSubtasks(List<Subtask> nextSubtasks) => Task(
     id: id,
@@ -197,6 +214,17 @@ class Task {
     remainingMinutes: remainingMinutes,
     createdAt: createdAt,
     subtasks: nextSubtasks,
+    focusMode: focusMode,
+  );
+  Task withFocusMode(FocusMode nextMode) => Task(
+    id: id,
+    title: title,
+    course: course,
+    deadlineAt: deadlineAt,
+    remainingMinutes: remainingMinutes,
+    createdAt: createdAt,
+    subtasks: subtasks,
+    focusMode: nextMode,
   );
 }
 

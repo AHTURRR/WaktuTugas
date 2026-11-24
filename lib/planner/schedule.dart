@@ -90,10 +90,14 @@ SchedulePreview buildPreview(
       final limit = slot.end.isBefore(task.deadlineAt)
           ? slot.end
           : task.deadlineAt;
-      final minutes = math.min(
-        remaining,
-        limit.difference(slot.start).inMinutes,
-      );
+      final slotMinutes = limit.difference(slot.start).inMinutes;
+      if (task.focusMode == FocusMode.deep &&
+          remaining >= FocusMode.deep.minSlotMinutes &&
+          slotMinutes < FocusMode.deep.minSlotMinutes) {
+        unused.add(slot);
+        continue;
+      }
+      final minutes = math.min(remaining, slotMinutes);
       if (minutes <= 0) {
         unused.add(slot);
         continue;

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../app/theme.dart';
+import '../../planner/crunch_index.dart';
 import '../../planner/models.dart';
 import '../../planner/schedule.dart';
 import '../../state/planner_controller.dart';
@@ -136,6 +137,82 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
 
+            Builder(
+              builder: (context) {
+                final crunch = planner.deadlineCrunch;
+                final peak = crunch.peak;
+                if (!crunch.hasWarning || peak == null) {
+                  return const SizedBox.shrink();
+                }
+                final isDeficit = crunch.level == CrunchLevel.deficit;
+                final fg = isDeficit ? colors.dangerInk : colors.warningInk;
+                final bg = isDeficit ? colors.dangerBg : colors.warningBg;
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppLayout.space12),
+                  child: PaperCard(
+                    key: const Key('crunch-warning-card'),
+                    color: bg,
+                    borderColor: fg.withValues(alpha: 0.35),
+                    padding: const EdgeInsets.all(AppLayout.space12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: DesignIcon(
+                                'imgAlertCircle',
+                                size: 20,
+                                color: fg,
+                              ),
+                            ),
+                            const SizedBox(width: AppLayout.space12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isDeficit
+                                        ? 'Peringatan dini: defisit kapasitas (${peak.densityPercent}%)'
+                                        : 'Peringatan dini: beban tenggat padat (${peak.densityPercent}%)',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: fg,
+                                        ),
+                                  ),
+                                  const SizedBox(height: AppLayout.space4),
+                                  Text(
+                                    isDeficit
+                                        ? '${peak.tasksUpToDeadline.length} tugas sebelum ${dateLabel(peak.deadlineAt)} membutuhkan ${peak.cumulativeDemandMinutes} mnt, sedangkan waktu bersih hanya ${peak.cumulativeAvailableMinutes} mnt (kurang ${peak.deficitMinutes} mnt).'
+                                        : '${peak.tasksUpToDeadline.length} tugas sebelum ${dateLabel(peak.deadlineAt)} memakan ${peak.densityPercent}% dari waktu bersih (${peak.cumulativeDemandMinutes}/${peak.cumulativeAvailableMinutes} mnt). Cicil lebih awal agar tidak menumpuk.',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: fg),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppLayout.space8),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: () => context.go('/schedule'),
+                            icon: const DesignIcon('imgArrowRight', size: 16),
+                            label: const Text('Tinjau kapasitas'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             if (planner.preview != null &&
                 planner.preview!.unallocated.isNotEmpty) ...[
               const SizedBox(height: AppLayout.space12),

@@ -22,6 +22,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   final newSubtaskController = TextEditingController();
   final editSubtaskController = TextEditingController();
   late DateTime deadline;
+  late FocusMode focusMode;
   late int revision;
   bool titleEdited = false, remainingEdited = false;
   String? editingSubtaskId;
@@ -41,6 +42,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     );
     deadline =
         task?.deadlineAt ?? widget.planner.now.add(const Duration(days: 1));
+    focusMode = task?.focusMode ?? FocusMode.standard;
     revision = widget.planner.snapshot.revision;
   }
 
@@ -214,6 +216,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       course: course.text.trim().isEmpty ? null : course.text.trim(),
       deadline: deadline,
       remaining: int.parse(remaining.text),
+      focusMode: focusMode,
       expectedRevision: revision,
     );
     if (ok && mounted) Navigator.pop(context);
@@ -283,10 +286,35 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         enabled: !locked,
                         maxLength: 100,
                         textInputAction: TextInputAction.next,
+                        onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(
                           labelText: 'Mata kuliah (opsional)',
                           hintText: 'Contoh: Basis Data',
                         ),
+                      ),
+                      const SizedBox(height: AppLayout.space12),
+                      Text(
+                        'Jenis fokus penjadwalan',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppLayout.space8),
+                      Wrap(
+                        spacing: AppLayout.space8,
+                        runSpacing: AppLayout.space8,
+                        children: [
+                          for (final mode in FocusMode.values)
+                            ChoiceChip(
+                              key: Key('focus-mode-${mode.name}'),
+                              label: Text(mode.label),
+                              selected: focusMode == mode,
+                              onSelected: locked
+                                  ? null
+                                  : (_) => setState(() => focusMode = mode),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -339,6 +367,73 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         validator: remainingError,
                         errorBuilder: fieldError,
+                      ),
+                      Builder(
+                        builder: (context) {
+                          final entered = int.tryParse(remaining.text.trim());
+                          final cal = p.estimationCalibration(
+                            course: course.text,
+                          );
+                          if (entered == null || entered <= 0 || cal == null) {
+                            return const SizedBox.shrink();
+                          }
+                          final suggested = cal.suggestCapacityMinutes(entered);
+                          if (suggested == entered) {
+                            return const SizedBox.shrink();
+                          }
+                          final scope = cal.courseLabel == null
+                              ? 'riwayat sesi Anda'
+                              : 'riwayat ${cal.courseLabel}';
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppLayout.space12,
+                            ),
+                            child: Container(
+                              key: const Key('estimation-calibration-hint'),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: colors.infoBg,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Kalibrasi estimasi (${cal.realityFactor.toStringAsFixed(2)}x)',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.infoInk,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Berdasarkan $scope (${cal.sampleCount} sesi), estimasi $entered menit disarankan disiapkan sekitar $suggested menit.',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: colors.infoInk),
+                                  ),
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: TextButton(
+                                      key: const Key('apply-calibration-btn'),
+                                      onPressed: locked
+                                          ? null
+                                          : () => setState(() {
+                                              remaining.text = '$suggested';
+                                              remainingEdited = true;
+                                            }),
+                                      child: Text(
+                                        'Gunakan saran ($suggested mnt)',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
