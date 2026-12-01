@@ -5,6 +5,7 @@ import '../../planner/schedule.dart';
 import '../../state/planner_controller.dart';
 import '../shared.dart';
 import 'reasons_screen.dart';
+import 'schedule_visualizer_card.dart';
 
 class PreviewScreen extends StatelessWidget {
   final PlannerController planner;
@@ -202,6 +203,7 @@ class PreviewScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ScheduleVisualizerCard(planner: planner, usePreview: true),
               if (p.unallocated.isEmpty)
                 Notice(
                   title: 'Kapasitas mencukupi',

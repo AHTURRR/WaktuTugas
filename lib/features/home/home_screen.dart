@@ -286,6 +286,62 @@ class HomeScreen extends StatelessWidget {
             ErrorNotice(planner.error),
 
             // =================================================================
+            // 2B. DRAF PROGRES LURING YANG SIAP DISINKRONKAN
+            // =================================================================
+            if (planner.pendingOfflineDrafts.isNotEmpty) ...[
+              const SizedBox(height: AppLayout.space12),
+              PaperCard(
+                key: const Key('home-offline-drafts-card'),
+                color: colors.warningBg,
+                borderColor: colors.warningInk.withValues(alpha: 0.4),
+                padding: const EdgeInsets.all(AppLayout.space12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${planner.pendingOfflineDrafts.length} draf progres luring siap dikirim',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.warningInk,
+                      ),
+                    ),
+                    const SizedBox(height: AppLayout.space4),
+                    Text(
+                      planner.isOfflineSnapshot
+                          ? 'Tersimpan aman di perangkat. Sambungkan kembali internet untuk mengirimnya ke server.'
+                          : 'Koneksi telah kembali. Kirim draf progres agar sisa tugas & jadwal Anda terbarui.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.warningInk,
+                      ),
+                    ),
+                    if (!planner.isOfflineSnapshot) ...[
+                      const SizedBox(height: AppLayout.space8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          key: const Key('home-sync-drafts-btn'),
+                          onPressed: planner.isPending
+                              ? null
+                              : () async {
+                                  for (final draft in [
+                                    ...planner.pendingOfflineDrafts,
+                                  ]) {
+                                    await planner.submitOfflineProgressDraft(
+                                      draft.sessionId,
+                                    );
+                                  }
+                                },
+                          icon: const DesignIcon('imgCheckCircle', size: 16),
+                          label: const Text('Kirim draf progres'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+
+            // =================================================================
             // 3. TUGAS PERLU PERHATIAN (TERLAMBAT)
             // =================================================================
             if (late.isNotEmpty) ...[
@@ -405,6 +461,15 @@ class HomeScreen extends StatelessWidget {
               trailing: TextButton(
                 onPressed: () => context.go('/schedule'),
                 child: const Text('Lihat semua'),
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('home-insights-btn'),
+                onPressed: () => context.push('/insights'),
+                icon: const Icon(Icons.insights_outlined, size: 18),
+                label: const Text('Lihat wawasan belajar'),
               ),
             ),
             if (today.isEmpty)

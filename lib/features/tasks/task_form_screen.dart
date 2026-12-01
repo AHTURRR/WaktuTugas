@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:intl/intl.dart';
 import '../../app/theme.dart';
@@ -18,7 +19,7 @@ class TaskFormScreen extends StatefulWidget {
 class _TaskFormScreenState extends State<TaskFormScreen> {
   final form = GlobalKey<FormState>();
   final titleFocus = FocusNode(), remainingFocus = FocusNode();
-  late final TextEditingController title, course, remaining;
+  late final TextEditingController title, course, remaining, notes, referenceUrl;
   final newSubtaskController = TextEditingController();
   final editSubtaskController = TextEditingController();
   late DateTime deadline;
@@ -40,6 +41,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     remaining = TextEditingController(
       text: task?.remainingMinutes.toString() ?? '60',
     );
+    notes = TextEditingController(text: task?.notes);
+    referenceUrl = TextEditingController(text: task?.referenceUrl);
     deadline =
         task?.deadlineAt ?? widget.planner.now.add(const Duration(days: 1));
     focusMode = task?.focusMode ?? FocusMode.standard;
@@ -51,6 +54,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     title.dispose();
     course.dispose();
     remaining.dispose();
+    notes.dispose();
+    referenceUrl.dispose();
     newSubtaskController.dispose();
     editSubtaskController.dispose();
     titleFocus.dispose();
@@ -180,6 +185,16 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         : 'Masukkan menit bulat nonnegatif.';
   }
 
+  String? referenceUrlError(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > 500) return 'Tautan maksimal 500 karakter.';
+    if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed)) {
+      return 'Tautan harus diawali http:// atau https://';
+    }
+    return null;
+  }
+
   Widget fieldError(BuildContext context, String message) {
     final color = AppColors.of(context).dangerInk;
     return Row(
@@ -217,6 +232,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       deadline: deadline,
       remaining: int.parse(remaining.text),
       focusMode: focusMode,
+      notes: notes.text.trim().isEmpty ? null : notes.text.trim(),
+      referenceUrl: referenceUrl.text.trim().isEmpty
+          ? null
+          : referenceUrl.text.trim(),
       expectedRevision: revision,
     );
     if (ok && mounted) Navigator.pop(context);
@@ -434,6 +453,72 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                             ),
                           );
                         },
+                      ),
+                    ],
+                  ),
+                ),
+                PaperCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SectionHeader(
+                        title: 'Konteks & referensi',
+                        subtitle:
+                            'Simpan catatan dan tautan LMS/dokumen agar langsung siap saat sesi dimulai.',
+                      ),
+                      TextFormField(
+                        key: const Key('task-notes'),
+                        controller: notes,
+                        enabled: !locked,
+                        maxLines: 3,
+                        minLines: 2,
+                        maxLength: 1000,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          labelText: 'Catatan tugas (opsional)',
+                          hintText:
+                              'Contoh: Fokus Bab 2, format PDF, kumpulkan lewat LMS',
+                        ),
+                      ),
+                      const SizedBox(height: AppLayout.space12),
+                      TextFormField(
+                        key: const Key('task-reference-url'),
+                        controller: referenceUrl,
+                        enabled: !locked,
+                        maxLength: 500,
+                        keyboardType: TextInputType.url,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'Tautan referensi (opsional)',
+                          hintText: 'https://docs.google.com/...',
+                          suffixIcon:
+                              referenceUrl.text.trim().isNotEmpty &&
+                                  referenceUrlError(referenceUrl.text) == null
+                              ? IconButton(
+                                  key: const Key('copy-reference-url'),
+                                  tooltip: 'Salin tautan',
+                                  icon: const Icon(Icons.copy, size: 18),
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(
+                                        text: referenceUrl.text.trim(),
+                                      ),
+                                    );
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Tautan referensi disalin.',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                )
+                              : null,
+                        ),
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: referenceUrlError,
+                        errorBuilder: fieldError,
                       ),
                     ],
                   ),

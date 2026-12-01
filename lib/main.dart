@@ -6,6 +6,7 @@ import 'app/app.dart';
 import 'data/auth_storage.dart';
 import 'data/cache.dart';
 import 'data/local_reminder_service.dart';
+import 'data/offline_progress_draft_storage.dart';
 import 'data/onboarding_storage.dart';
 import 'data/planner_api.dart';
 import 'data/session_timer_service.dart';
@@ -49,6 +50,8 @@ Future<void> main() async {
     reminderService: reminderService,
     timerService: timerService,
     focusHistoryStorage: const SecureFocusHistoryStorage(preferences),
+    offlineDraftStorage: const SecureOfflineProgressDraftStorage(preferences),
+    pacingStorage: const SecurePacingPreferenceStorage(preferences),
     userId: auth.userId,
     onUnauthenticated: auth.handleUnauthenticated,
     connectivityStream: SupabaseConfig.isConfigured

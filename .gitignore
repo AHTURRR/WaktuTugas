@@ -54,3 +54,8 @@ android/key.properties
 # Supabase CLI temporary cache
 /supabase/.temp/
 /supabase/.branches/
+**/build/
+**/.gradle/
+android/build/
+replay_pid*.log
+hs_err_pid*.log

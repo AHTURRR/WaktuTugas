@@ -10,6 +10,7 @@ import '../features/time/time_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/schedule/preview_screen.dart';
 import '../features/schedule/session_screen.dart';
+import '../features/schedule/study_insights_screen.dart';
 import '../features/shared.dart';
 import '../features/auth/account_screen.dart';
 import '../state/auth_controller.dart';
@@ -349,6 +350,11 @@ GoRouter createRouter(
         parentNavigatorKey: root,
         builder: (c, s) =>
             SessionScreen(planner: planner, sessionId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/insights',
+        parentNavigatorKey: root,
+        builder: (c, s) => StudyInsightsScreen(planner: planner),
       ),
     ],
   );

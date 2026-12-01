@@ -173,6 +173,9 @@ class PlannerApi {
     required DateTime deadlineAt,
     required int remainingMinutes,
     required int expectedRevision,
+    FocusMode focusMode = FocusMode.standard,
+    String? notes,
+    String? referenceUrl,
   }) async {
     try {
       final res = await _client
@@ -185,6 +188,9 @@ class PlannerApi {
               'p_deadline_at': deadlineAt.toUtc().toIso8601String(),
               'p_remaining_minutes': remainingMinutes,
               'p_expected_revision': expectedRevision,
+              'p_focus_mode': focusMode.name,
+              'p_notes': notes,
+              'p_reference_url': referenceUrl,
             },
           )
           .timeout(const Duration(seconds: 15));
@@ -360,6 +366,8 @@ class PlannerApi {
     required SessionStatus status,
     int? remainingAfter,
     required int expectedRevision,
+    String? handoffNote,
+    int? measuredFocusMinutes,
   }) async {
     try {
       final res = await _client
@@ -370,6 +378,8 @@ class PlannerApi {
               'p_status': status.name,
               'p_remaining_after': remainingAfter,
               'p_expected_revision': expectedRevision,
+              'p_handoff_note': handoffNote,
+              'p_measured_focus_minutes': measuredFocusMinutes,
             },
           )
           .timeout(const Duration(seconds: 15));

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
+import '../../data/local_reminder_service.dart';
 import '../../data/whatsapp_api.dart';
 import '../../state/auth_controller.dart';
 import '../../state/planner_controller.dart';
@@ -18,6 +19,33 @@ class AccountScreen extends StatelessWidget {
     this.whatsapp,
     this.planner,
   });
+
+  Future<void> _pickQuietTime(
+    BuildContext context, {
+    required bool isStart,
+    required PlannerController p,
+  }) async {
+    final prefs = p.localReminderPrefs;
+    final currentMinute = isStart
+        ? prefs.quietStartMinute
+        : prefs.quietEndMinute;
+    final picked = await showAppDialog<TimeOfDay>(
+      context,
+      (_) => TimePickerDialog(
+        initialTime: TimeOfDay(
+          hour: currentMinute ~/ 60,
+          minute: currentMinute % 60,
+        ),
+      ),
+    );
+    if (picked == null) return;
+    final nextMinute = picked.hour * 60 + picked.minute;
+    await p.updateLocalReminderPrefs(
+      isStart
+          ? prefs.copyWith(quietStartMinute: nextMinute)
+          : prefs.copyWith(quietEndMinute: nextMinute),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,34 +110,145 @@ class AccountScreen extends StatelessWidget {
               ),
               ListenableBuilder(
                 listenable: planner!,
-                builder: (context, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PaperCard(
-                      padding: EdgeInsets.zero,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: SwitchListTile(
-                          title: const Text('Pengingat 15 menit sebelum sesi'),
-                          subtitle: const Text(
-                            'Aktifkan notifikasi lokal perangkat untuk sesi yang dikonfirmasi.',
+                builder: (context, _) {
+                  final p = planner!;
+                  final prefs = p.localReminderPrefs;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PaperCard(
+                        padding: EdgeInsets.zero,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SwitchListTile(
+                                title: Text(
+                                  'Pengingat ${prefs.leadMinutes} menit sebelum sesi',
+                                ),
+                                subtitle: const Text(
+                                  'Aktifkan notifikasi lokal perangkat untuk sesi yang dikonfirmasi.',
+                                ),
+                                value: p.localReminderEnabled,
+                                onChanged: (value) =>
+                                    p.setLocalReminderEnabled(value),
+                              ),
+                              if (p.localReminderEnabled) ...[
+                                const Divider(height: 1),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    8,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Waktu pengingat sebelum sesi',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.inkSecondary,
+                                            ),
+                                      ),
+                                      const SizedBox(height: AppLayout.space8),
+                                      Wrap(
+                                        spacing: AppLayout.space8,
+                                        runSpacing: AppLayout.space4,
+                                        children: [
+                                          for (final minutes
+                                              in LocalReminderPrefs
+                                                  .allowedLeadMinutes)
+                                            ChoiceChip(
+                                              key: Key(
+                                                'reminder-lead-$minutes',
+                                              ),
+                                              label: Text('$minutes mnt'),
+                                              selected:
+                                                  prefs.leadMinutes == minutes,
+                                              onSelected: (_) =>
+                                                  p.updateLocalReminderPrefs(
+                                                    prefs.copyWith(
+                                                      leadMinutes: minutes,
+                                                    ),
+                                                  ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                CheckboxListTile(
+                                  key: const Key('quiet-hours-toggle'),
+                                  title: const Text('Jam tenang (Quiet Hours)'),
+                                  subtitle: Text(
+                                    prefs.quietHoursEnabled
+                                        ? 'Notifikasi tidak dikirim pukul ${timeLabel(prefs.quietStartMinute)}–${timeLabel(prefs.quietEndMinute)} WIB.'
+                                        : 'Jaga jam tidur Anda bebas dari notifikasi sesi.',
+                                  ),
+                                  value: prefs.quietHoursEnabled,
+                                  onChanged: (checked) =>
+                                      p.updateLocalReminderPrefs(
+                                        prefs.copyWith(
+                                          quietHoursEnabled: checked ?? false,
+                                        ),
+                                      ),
+                                ),
+                                if (prefs.quietHoursEnabled)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      0,
+                                      16,
+                                      16,
+                                    ),
+                                    child: ResponsiveFields(
+                                      first: PickerField(
+                                        label: 'Mulai tenang (WIB)',
+                                        value: timeLabel(
+                                          prefs.quietStartMinute,
+                                        ),
+                                        icon: 'imgClock',
+                                        onTap: () => _pickQuietTime(
+                                          context,
+                                          isStart: true,
+                                          p: p,
+                                        ),
+                                      ),
+                                      second: PickerField(
+                                        label: 'Selesai tenang (WIB)',
+                                        value: timeLabel(prefs.quietEndMinute),
+                                        icon: 'imgClock',
+                                        onTap: () => _pickQuietTime(
+                                          context,
+                                          isStart: false,
+                                          p: p,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ],
                           ),
-                          value: planner!.localReminderEnabled,
-                          onChanged: (value) =>
-                              planner!.setLocalReminderEnabled(value),
                         ),
                       ),
-                    ),
-                    if (planner!.localReminderError != null) ...[
-                      const SizedBox(height: AppLayout.space8),
-                      Notice(
-                        title: 'Izin notifikasi diperlukan',
-                        message: planner!.localReminderError!,
-                        color: colors.warningBg,
-                      ),
+                      if (p.localReminderError != null) ...[
+                        const SizedBox(height: AppLayout.space8),
+                        Notice(
+                          title: 'Izin notifikasi diperlukan',
+                          message: p.localReminderError!,
+                          color: colors.warningBg,
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: AppLayout.space16),
             ],

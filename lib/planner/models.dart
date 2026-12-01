@@ -130,26 +130,48 @@ class Task {
   final int remainingMinutes;
   final List<Subtask> subtasks;
   final FocusMode focusMode;
+  final String? notes;
+  final String? referenceUrl;
   Task({
     required this.id,
     required String title,
-    this.course,
+    String? course,
     required DateTime deadlineAt,
     required this.remainingMinutes,
     required DateTime createdAt,
     List<Subtask> subtasks = const <Subtask>[],
     this.focusMode = FocusMode.standard,
+    String? notes,
+    String? referenceUrl,
   }) : title = title.trim(),
+       course = course == null || course.trim().isEmpty ? null : course.trim(),
        deadlineAt = deadlineAt.toUtc(),
        createdAt = createdAt.toUtc(),
-       subtasks = List.unmodifiable(subtasks) {
+       subtasks = List.unmodifiable(subtasks),
+       notes = notes == null || notes.trim().isEmpty ? null : notes.trim(),
+       referenceUrl = referenceUrl == null || referenceUrl.trim().isEmpty
+           ? null
+           : referenceUrl.trim() {
     require(
       id.isNotEmpty && this.title.isNotEmpty && this.title.length <= 120,
       'Nama tugas wajib diisi, maksimal 120 karakter.',
     );
     require(
-      course == null || course!.length <= 100,
+      this.course == null || this.course!.length <= 100,
       'Mata kuliah maksimal 100 karakter.',
+    );
+    require(
+      this.notes == null || this.notes!.length <= 1000,
+      'Catatan tugas maksimal 1000 karakter.',
+    );
+    require(
+      this.referenceUrl == null ||
+          (this.referenceUrl!.length <= 500 &&
+              RegExp(
+                r'^https?://',
+                caseSensitive: false,
+              ).hasMatch(this.referenceUrl!)),
+      'Tautan referensi harus diawali http:// atau https:// (maks 500 karakter).',
     );
     require(remainingMinutes >= 0, 'Sisa menit tidak boleh negatif.');
     require(
@@ -171,6 +193,14 @@ class Task {
       j['course'] == null || j['course'] is String,
       'Mata kuliah harus teks.',
     );
+    require(
+      j['notes'] == null || j['notes'] is String,
+      'Catatan tugas harus teks.',
+    );
+    require(
+      j['reference_url'] == null || j['reference_url'] is String,
+      'Tautan referensi harus teks.',
+    );
     return Task(
       id: textField(j, 'id'),
       title: textField(j, 'title'),
@@ -184,6 +214,8 @@ class Task {
       focusMode: j['focus_mode'] == null
           ? FocusMode.standard
           : parseEnum(FocusMode.values, textField(j, 'focus_mode'), (v) => v.name),
+      notes: j['notes'] as String?,
+      referenceUrl: j['reference_url'] as String?,
     );
   }
   Json toJson() => {
@@ -195,6 +227,8 @@ class Task {
     'created_at': createdAt.toIso8601String(),
     'subtasks': subtasks.map((s) => s.toJson()).toList(),
     if (focusMode != FocusMode.standard) 'focus_mode': focusMode.name,
+    if (notes != null) 'notes': notes,
+    if (referenceUrl != null) 'reference_url': referenceUrl,
   };
   Task withRemaining(int minutes) => Task(
     id: id,
@@ -205,6 +239,8 @@ class Task {
     createdAt: createdAt,
     subtasks: subtasks,
     focusMode: focusMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
   );
   Task withSubtasks(List<Subtask> nextSubtasks) => Task(
     id: id,
@@ -215,6 +251,8 @@ class Task {
     createdAt: createdAt,
     subtasks: nextSubtasks,
     focusMode: focusMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
   );
   Task withFocusMode(FocusMode nextMode) => Task(
     id: id,
@@ -225,6 +263,8 @@ class Task {
     createdAt: createdAt,
     subtasks: subtasks,
     focusMode: nextMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
   );
 }
 
@@ -370,6 +410,8 @@ class PlannerSession extends ProposedSession {
   final SessionStatus status;
   final int? remainingAfter;
   final DateTime? closedAt;
+  final String? handoffNote;
+  final int? measuredFocusMinutes;
   PlannerSession({
     required this.id,
     required super.taskId,
@@ -378,7 +420,12 @@ class PlannerSession extends ProposedSession {
     required this.status,
     this.remainingAfter,
     DateTime? closedAt,
-  }) : closedAt = closedAt?.toUtc() {
+    String? handoffNote,
+    this.measuredFocusMinutes,
+  }) : closedAt = closedAt?.toUtc(),
+       handoffNote = handoffNote == null || handoffNote.trim().isEmpty
+           ? null
+           : handoffNote.trim() {
     require(id.isNotEmpty, 'ID sesi wajib diisi.');
     require(
       status == SessionStatus.completed
@@ -392,11 +439,27 @@ class PlannerSession extends ProposedSession {
           : closedAt == null,
       'Waktu penutupan tidak sesuai status.',
     );
+    require(
+      this.handoffNote == null || this.handoffNote!.length <= 500,
+      'Catatan lanjut sesi maksimal 500 karakter.',
+    );
+    require(
+      measuredFocusMinutes == null || measuredFocusMinutes! >= 0,
+      'Durasi fokus terukur tidak boleh negatif.',
+    );
   }
   factory PlannerSession.fromJson(Json j) {
     require(
       j['remaining_after'] == null || j['remaining_after'] is int,
       'Sisa aktual harus bilangan bulat.',
+    );
+    require(
+      j['handoff_note'] == null || j['handoff_note'] is String,
+      'Catatan lanjut sesi harus teks.',
+    );
+    require(
+      j['measured_focus_minutes'] == null || j['measured_focus_minutes'] is int,
+      'Durasi fokus terukur harus bilangan bulat.',
     );
     return PlannerSession(
       id: textField(j, 'id'),
@@ -410,6 +473,8 @@ class PlannerSession extends ProposedSession {
       ),
       remainingAfter: j['remaining_after'] as int?,
       closedAt: j['closed_at'] == null ? null : instant(j, 'closed_at'),
+      handoffNote: j['handoff_note'] as String?,
+      measuredFocusMinutes: j['measured_focus_minutes'] as int?,
     );
   }
   @override
@@ -419,6 +484,9 @@ class PlannerSession extends ProposedSession {
     'status': status.name,
     'remaining_after': remainingAfter,
     'closed_at': closedAt?.toIso8601String(),
+    if (handoffNote != null) 'handoff_note': handoffNote,
+    if (measuredFocusMinutes != null)
+      'measured_focus_minutes': measuredFocusMinutes,
   };
 }
 

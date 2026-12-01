@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
+import '../../data/offline_progress_draft_storage.dart';
+import '../../data/session_timer_service.dart';
 import '../../planner/models.dart';
 import '../../state/planner_controller.dart';
 import '../shared.dart';
@@ -23,8 +26,10 @@ class _SessionScreenState extends State<SessionScreen>
     with WidgetsBindingObserver {
   final form = GlobalKey<FormState>();
   final remaining = TextEditingController();
+  final handoffController = TextEditingController();
   bool recording = false;
   bool timerBusy = false;
+  TimerRhythm rhythm = TimerRhythm.free;
   Duration? recordedFocusDuration;
   final Set<String> committedSubtaskIds = <String>{};
   final Set<String> completedSubtaskIds = <String>{};
@@ -36,7 +41,18 @@ class _SessionScreenState extends State<SessionScreen>
     WidgetsBinding.instance.addObserver(this);
     revision = widget.planner.snapshot.revision;
     final session = widget.planner.sessionById(widget.sessionId);
-    if (session != null) {
+    final existingDraft = widget.planner.offlineDraftForSession(
+      widget.sessionId,
+    );
+    if (existingDraft != null) {
+      if (existingDraft.remainingAfter != null) {
+        remaining.text = existingDraft.remainingAfter.toString();
+      }
+      if (existingDraft.handoffNote != null) {
+        handoffController.text = existingDraft.handoffNote!;
+      }
+      completedSubtaskIds.addAll(existingDraft.completedSubtaskIds);
+    } else if (session != null) {
       remaining.text =
           widget.planner
               .taskById(session.taskId)
@@ -65,6 +81,7 @@ class _SessionScreenState extends State<SessionScreen>
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     remaining.dispose();
+    handoffController.dispose();
     super.dispose();
   }
 
@@ -128,6 +145,44 @@ class _SessionScreenState extends State<SessionScreen>
     if (status == SessionStatus.completed && !form.currentState!.validate()) {
       return;
     }
+    final measuredMinutes = recordedFocusDuration == null
+        ? null
+        : (recordedFocusDuration!.inSeconds / 60).round();
+    final handoff = handoffController.text.trim().isEmpty
+        ? null
+        : handoffController.text.trim();
+
+    if (widget.planner.isOfflineSnapshot) {
+      final ok = await widget.planner.saveOfflineProgressDraft(
+        OfflineProgressDraft(
+          sessionId: widget.sessionId,
+          status: status,
+          remainingAfter: status == SessionStatus.completed
+              ? int.parse(remaining.text)
+              : null,
+          handoffNote: status == SessionStatus.completed ? handoff : null,
+          measuredFocusMinutes: status == SessionStatus.completed
+              ? measuredMinutes
+              : null,
+          completedSubtaskIds: status == SessionStatus.completed
+              ? completedSubtaskIds.toList()
+              : const [],
+          savedAtUtc: widget.planner.now,
+        ),
+      );
+      if (ok && mounted) {
+        setState(() => recording = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Draf progres luring tersimpan. Kirim saat perangkat kembali daring.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (status == SessionStatus.completed && completedSubtaskIds.isNotEmpty) {
       final session = widget.planner.sessionById(widget.sessionId);
       final task = session == null
@@ -149,14 +204,12 @@ class _SessionScreenState extends State<SessionScreen>
         }
       }
     }
-    final measuredMinutes = recordedFocusDuration == null
-        ? null
-        : (recordedFocusDuration!.inSeconds / 60).round();
     final ok = await widget.planner.recordProgress(
       widget.sessionId,
       status,
       status == SessionStatus.completed ? int.parse(remaining.text) : null,
       expectedRevision: revision,
+      handoffNote: status == SessionStatus.completed ? handoff : null,
       measuredFocusMinutes: measuredMinutes,
     );
     if (ok && mounted) {
@@ -184,13 +237,28 @@ class _SessionScreenState extends State<SessionScreen>
           final canClose =
               s.status == SessionStatus.planned && !s.startsAt.isAfter(p.now);
           final locked = p.isPending || p.isOfflineSnapshot;
+          final offline = p.isOfflineSnapshot;
+          final existingDraft = p.offlineDraftForSession(widget.sessionId);
+          final lastHandoff = task == null
+              ? null
+              : p.latestHandoffNoteForTask(task.id);
+          final hasContext =
+              task != null &&
+              (task.notes != null ||
+                  task.referenceUrl != null ||
+                  lastHandoff != null);
+
           return Form(
             key: form,
             child: PageContent(
               actions: recording && canClose
                   ? FormActions(
-                      label: p.isPending ? 'Menyimpan…' : 'Simpan progres',
-                      onSave: locked
+                      label: p.isPending
+                          ? 'Menyimpan…'
+                          : offline
+                          ? 'Simpan draf luring'
+                          : 'Simpan progres',
+                      onSave: p.isPending
                           ? null
                           : () => save(SessionStatus.completed),
                       onCancel: p.isPending
@@ -203,9 +271,11 @@ class _SessionScreenState extends State<SessionScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AppButton(
-                          label: 'Selesai dikerjakan',
+                          label: offline
+                              ? 'Catat draf luring'
+                              : 'Selesai dikerjakan',
                           icon: 'imgCheck',
-                          onPressed: !canClose || locked
+                          onPressed: !canClose || p.isPending
                               ? null
                               : () => setState(() => recording = true),
                         ),
@@ -235,6 +305,144 @@ class _SessionScreenState extends State<SessionScreen>
                     icon: 'imgCheckSquare',
                     title: task?.title ?? s.taskId,
                     description: task?.course,
+                  ),
+                if (existingDraft != null && s.status == SessionStatus.planned)
+                  PaperCard(
+                    key: const Key('offline-draft-banner'),
+                    color: colors.warningBg,
+                    borderColor: colors.warningInk.withValues(alpha: 0.4),
+                    padding: const EdgeInsets.all(AppLayout.space12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Draf progres luring tersimpan',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.warningInk,
+                              ),
+                        ),
+                        const SizedBox(height: AppLayout.space4),
+                        Text(
+                          existingDraft.status == SessionStatus.completed
+                              ? 'Sisa aktual: ${existingDraft.remainingAfter} menit${existingDraft.handoffNote != null ? ' · Catatan: ${existingDraft.handoffNote}' : ''}. Belum tersinkron ke server.'
+                              : 'Status draf: terlewat. Belum tersinkron ke server.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.warningInk),
+                        ),
+                        const SizedBox(height: AppLayout.space8),
+                        Wrap(
+                          spacing: AppLayout.space8,
+                          runSpacing: AppLayout.space4,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            TextButton(
+                              key: const Key('discard-offline-draft-btn'),
+                              onPressed: p.isPending
+                                  ? null
+                                  : () => p.discardOfflineProgressDraft(
+                                      widget.sessionId,
+                                    ),
+                              child: const Text('Hapus draf'),
+                            ),
+                            if (!offline)
+                              AppButton(
+                                label: 'Kirim draf progres',
+                                icon: 'imgCheck',
+                                onPressed: p.isPending
+                                    ? null
+                                    : () async {
+                                        final ok = await p
+                                            .submitOfflineProgressDraft(
+                                              widget.sessionId,
+                                            );
+                                        if (ok && context.mounted) {
+                                          if (GoRouter.maybeOf(context) !=
+                                              null) {
+                                            context.pop();
+                                          } else {
+                                            Navigator.of(context).maybePop();
+                                          }
+                                        }
+                                      },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                if (!recording && hasContext)
+                  PaperCard(
+                    key: const Key('session-context-card'),
+                    color: colors.infoBg,
+                    padding: const EdgeInsets.all(AppLayout.space16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Konteks & titik lanjut',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.infoInk,
+                              ),
+                        ),
+                        if (lastHandoff != null) ...[
+                          const SizedBox(height: AppLayout.space8),
+                          Text(
+                            'Terakhir sampai: $lastHandoff',
+                            key: const Key('session-last-handoff'),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.ink,
+                                ),
+                          ),
+                        ],
+                        if (task.notes != null) ...[
+                          const SizedBox(height: AppLayout.space8),
+                          Text(
+                            task.notes!,
+                            key: const Key('session-task-notes'),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.inkSecondary),
+                          ),
+                        ],
+                        if (task.referenceUrl != null) ...[
+                          const SizedBox(height: AppLayout.space8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  task.referenceUrl!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: colors.infoInk),
+                                ),
+                              ),
+                              TextButton.icon(
+                                key: const Key('session-copy-link-btn'),
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: task.referenceUrl!),
+                                  );
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Tautan disalin.'),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.copy, size: 16),
+                                label: const Text('Salin tautan'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 if (!recording)
                   PaperCard(
@@ -330,6 +538,7 @@ class _SessionScreenState extends State<SessionScreen>
                       final elapsed = isThisActive
                           ? p.sessionTimerElapsed(widget.sessionId)
                           : Duration.zero;
+                      final phase = computeRhythmPhase(elapsed, rhythm);
                       return PaperCard(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -357,19 +566,80 @@ class _SessionScreenState extends State<SessionScreen>
                                 ),
                               ],
                             ),
-                            const SizedBox(height: AppLayout.space8),
+                            const SizedBox(height: AppLayout.space4),
+                            Wrap(
+                              spacing: AppLayout.space8,
+                              runSpacing: AppLayout.space4,
+                              children: [
+                                for (final mode in TimerRhythm.values)
+                                  ChoiceChip(
+                                    key: Key('timer-rhythm-${mode.name}'),
+                                    label: Text(mode.label),
+                                    selected: rhythm == mode,
+                                    onSelected: (_) =>
+                                        setState(() => rhythm = mode),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: AppLayout.space12),
                             Text(
                               _formatClock(elapsed),
                               key: const Key('session-timer-display'),
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
+                            if (rhythm != TimerRhythm.free) ...[
+                              const SizedBox(height: AppLayout.space8),
+                              Container(
+                                key: const Key('timer-rhythm-phase'),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: phase.isBreak
+                                      ? colors.successBg
+                                      : colors.primarySoft,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      '${phase.phaseLabel} · sisa ${_formatClock(phase.remainingInPhase)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: phase.isBreak
+                                                ? colors.successInk
+                                                : colors.onPrimarySoft,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    LinearProgressIndicator(
+                                      value: phase.phaseProgress,
+                                      color: phase.isBreak
+                                          ? colors.successInk
+                                          : colors.primary,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             if (!canClose) ...[
                               const SizedBox(height: AppLayout.space8),
                               Text(
                                 'Timer dapat dimulai saat sesi sudah masuk waktunya.',
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: colors.inkSecondary),
+                              ),
+                            ],
+                            if (offline && canClose) ...[
+                              const SizedBox(height: AppLayout.space8),
+                              Text(
+                                'Mode luring aktif: timer tetap berjalan dan progres bisa disimpan sebagai draf lokal.',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.warningInk),
                               ),
                             ],
                             if (hasOther) ...[
@@ -391,7 +661,7 @@ class _SessionScreenState extends State<SessionScreen>
                                       label: 'Mulai',
                                       icon: 'imgClock',
                                       onPressed:
-                                          !canClose || locked || timerBusy
+                                          !canClose || p.isPending || timerBusy
                                           ? null
                                           : _startTimer,
                                     )
@@ -405,7 +675,7 @@ class _SessionScreenState extends State<SessionScreen>
                                       label: 'Selesai',
                                       icon: 'imgCheck',
                                       onPressed:
-                                          !canClose || locked || timerBusy
+                                          !canClose || p.isPending || timerBusy
                                           ? null
                                           : _finishTimer,
                                     ),
@@ -421,7 +691,7 @@ class _SessionScreenState extends State<SessionScreen>
                                       label: 'Selesai',
                                       icon: 'imgCheck',
                                       onPressed:
-                                          !canClose || locked || timerBusy
+                                          !canClose || p.isPending || timerBusy
                                           ? null
                                           : _finishTimer,
                                     ),
@@ -459,7 +729,7 @@ class _SessionScreenState extends State<SessionScreen>
                                           value: committedSubtaskIds.contains(
                                             sub.id,
                                           ),
-                                          onChanged: locked
+                                          onChanged: p.isPending
                                               ? null
                                               : (checked) => setState(() {
                                                   if (checked == true) {
@@ -488,7 +758,7 @@ class _SessionScreenState extends State<SessionScreen>
                     title: 'Hanya baca · sesi sudah ditutup',
                     message: switch (s.status) {
                       SessionStatus.completed =>
-                        'Progres tersimpan. Sisa saat penutupan: ${s.remainingAfter} menit.',
+                        'Progres tersimpan. Sisa saat penutupan: ${s.remainingAfter} menit.${s.handoffNote != null ? '\nCatatan lanjut: ${s.handoffNote}' : ''}',
                       SessionStatus.missed =>
                         'Sesi terlewat. Sisa tugas tidak dikurangi otomatis.',
                       _ =>
@@ -697,7 +967,7 @@ class _SessionScreenState extends State<SessionScreen>
                                               title: Text(sub.title),
                                               value: completedSubtaskIds
                                                   .contains(sub.id),
-                                              onChanged: locked
+                                              onChanged: p.isPending
                                                   ? null
                                                   : (checked) => setState(() {
                                                       if (checked == true) {
@@ -721,7 +991,7 @@ class _SessionScreenState extends State<SessionScreen>
                                           key: const Key(
                                             'apply-proportional-remaining',
                                           ),
-                                          onPressed: locked
+                                          onPressed: p.isPending
                                               ? null
                                               : () => setState(() {
                                                   remaining.text =
@@ -744,7 +1014,7 @@ class _SessionScreenState extends State<SessionScreen>
                         TextFormField(
                           key: const Key('remaining-after'),
                           controller: remaining,
-                          enabled: !locked,
+                          enabled: !p.isPending,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Sisa aktual (menit) *',
@@ -757,6 +1027,22 @@ class _SessionScreenState extends State<SessionScreen>
                                 ? 'Masukkan menit bulat nonnegatif.'
                                 : null;
                           },
+                        ),
+                        const SizedBox(height: AppLayout.space16),
+                        TextFormField(
+                          key: const Key('handoff-note-field'),
+                          controller: handoffController,
+                          enabled: !p.isPending,
+                          maxLength: 500,
+                          minLines: 2,
+                          maxLines: 3,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Terakhir sampai mana? (opsional untuk sesi berikutnya)',
+                            hintText:
+                                'Contoh: Selesai Bab 2, besok lanjut uji query SQL.',
+                          ),
                         ),
                       ],
                     ),

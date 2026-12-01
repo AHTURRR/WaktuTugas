@@ -168,7 +168,10 @@ class EstimationCalibrator {
           final prev = list[i - 1];
           final curr = list[i];
           final reduced = prev.remainingAfter! - curr.remainingAfter!;
-          final actual = curr.endsAt.difference(curr.startsAt).inMinutes;
+          final actual = (curr.measuredFocusMinutes != null &&
+                  curr.measuredFocusMinutes! > 0)
+              ? curr.measuredFocusMinutes!
+              : curr.endsAt.difference(curr.startsAt).inMinutes;
           if (actual > 0 && reduced > 0) {
             allSamples.add((
               course: task?.course?.trim(),

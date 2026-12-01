@@ -4,6 +4,73 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../planner/models.dart';
 
+/// Pilihan irama timer fokus agar menghormati batas konsentrasi manusia.
+enum TimerRhythm {
+  free('Bebas', 0, 0),
+  pomodoro25_5('Pomodoro 25/5', 25, 5),
+  deep50_10('Fokus 50/10', 50, 10);
+
+  final String label;
+  final int workMinutes;
+  final int breakMinutes;
+  const TimerRhythm(this.label, this.workMinutes, this.breakMinutes);
+}
+
+/// Status fase irama timer saat ini berdasarkan durasi berjalan.
+class TimerPhaseStatus {
+  final TimerRhythm rhythm;
+  final bool isBreak;
+  final int cycleNumber;
+  final Duration remainingInPhase;
+  final double phaseProgress;
+
+  const TimerPhaseStatus({
+    required this.rhythm,
+    required this.isBreak,
+    required this.cycleNumber,
+    required this.remainingInPhase,
+    required this.phaseProgress,
+  });
+
+  String get phaseLabel => rhythm == TimerRhythm.free
+      ? 'Fokus bebas'
+      : isBreak
+      ? 'Istirahat sejenak · Siklus #$cycleNumber'
+      : 'Fase fokus · Siklus #$cycleNumber';
+}
+
+/// Menghitung fase irama fokus/istirahat secara murni dari durasi berjalan.
+TimerPhaseStatus computeRhythmPhase(Duration elapsed, TimerRhythm rhythm) {
+  if (rhythm == TimerRhythm.free) {
+    return TimerPhaseStatus(
+      rhythm: rhythm,
+      isBreak: false,
+      cycleNumber: 1,
+      remainingInPhase: Duration.zero,
+      phaseProgress: 0,
+    );
+  }
+  final totalSeconds = elapsed.inSeconds < 0 ? 0 : elapsed.inSeconds;
+  final workSec = rhythm.workMinutes * 60;
+  final breakSec = rhythm.breakMinutes * 60;
+  final cycleSec = workSec + breakSec;
+  final cycleIndex = totalSeconds ~/ cycleSec;
+  final offset = totalSeconds % cycleSec;
+  final inBreak = offset >= workSec;
+  final phaseDuration = inBreak ? breakSec : workSec;
+  final phaseElapsed = inBreak ? offset - workSec : offset;
+  final remaining = math.max(0, phaseDuration - phaseElapsed);
+  return TimerPhaseStatus(
+    rhythm: rhythm,
+    isBreak: inBreak,
+    cycleNumber: cycleIndex + 1,
+    remainingInPhase: Duration(seconds: remaining),
+    phaseProgress: phaseDuration == 0
+        ? 0
+        : (phaseElapsed / phaseDuration).clamp(0.0, 1.0),
+  );
+}
+
 /// State timer fokus aktif untuk satu sesi belajar per akun.
 class SessionTimerState {
   final String sessionId;
