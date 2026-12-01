@@ -1,0 +1,494 @@
+import React, { useState } from 'react';
+import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { ScheduleVisualizerCard } from '../../src/components/ScheduleVisualizerCard';
+import { WeeklySummaryCard } from '../../src/components/WeeklySummaryCard';
+import {
+  AppButton,
+  Divider,
+  EmptyState,
+  ErrorNotice,
+  FocusPanel,
+  Notice,
+  PageContent,
+  PaperCard,
+  SectionHeader,
+  SelectChip,
+  StatusBadge,
+  uiTextStyles,
+} from '../../src/components/ui';
+import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
+import { statusLabel } from '../../src/planner/models';
+import {
+  PACING_BALANCED_60_10,
+  PACING_DEEP_90_15,
+} from '../../src/planner/schedule';
+import {
+  clockLabel,
+  dateLabel,
+  dateTimeLabel,
+  minutesBetween,
+} from '../../src/planner/time';
+import { usePlanner } from '../../src/state/PlannerContext';
+import { useAppTheme } from '../../src/theme/ThemeContext';
+import { AppLayout } from '../../src/theme/tokens';
+
+export default function ScheduleScreen() {
+  const { missing } = useLocalSearchParams<{ missing?: string }>();
+  const planner = usePlanner();
+  const router = useRouter();
+  const { colors } = useAppTheme();
+
+  const [icsFallback, setIcsFallback] = useState<{
+    content: string;
+    count: number;
+  } | null>(null);
+
+  const sessions = [...planner.snapshot.sessions].sort(
+    (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+  );
+  const invalidIds = new Set(planner.invalidPlannedIds);
+  const locked = planner.isPending || planner.isOfflineSnapshot;
+
+  const missedSessions = sessions.filter((s) => s.status === 'missed');
+  const latestMissed = missedSessions[missedSessions.length - 1] ?? null;
+  const latestMissedTask = latestMissed
+    ? planner.taskById(latestMissed.taskId)
+    : undefined;
+  const showMissedRecovery =
+    planner.needsReschedule &&
+    latestMissed !== null &&
+    latestMissedTask !== undefined &&
+    latestMissedTask.remainingMinutes > 0;
+
+  const handleExportIcs = async () => {
+    const result = planner.exportConfirmedScheduleToIcs();
+    if (result.exportedCount === 0) {
+      Alert.alert(
+        'Belum ada sesi mendatang',
+        'Belum ada sesi mendatang yang terkonfirmasi untuk diekspor.',
+      );
+      return;
+    }
+    const shared = await shareIcsFile(result.content);
+    if (!shared) {
+      setIcsFallback({ content: result.content, count: result.exportedCount });
+    }
+  };
+
+  return (
+    <>
+      <PageContent>
+        <OfflineBanner />
+
+        <FocusPanel
+          eyebrow="AGENDA FOKUS"
+          icon="calendar"
+          title="Rencana Anda."
+          description="Rencana yang realistis dimulai dari waktu yang benar-benar tersedia."
+          footer={
+            <View style={{ gap: AppLayout.space12 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                }}
+              >
+                <StatusBadge
+                  label={
+                    sessions.length === 0
+                      ? 'Belum ada jadwal'
+                      : planner.needsReschedule
+                        ? 'Perlu ditinjau'
+                        : 'Terkonfirmasi'
+                  }
+                  tone={
+                    sessions.length === 0 || planner.needsReschedule
+                      ? 'warning'
+                      : 'success'
+                  }
+                  icon={
+                    sessions.length === 0
+                      ? 'clock'
+                      : planner.needsReschedule
+                        ? 'alertCircle'
+                        : 'checkCircle'
+                  }
+                />
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: colors.onPanel, fontWeight: '600' },
+                  ]}
+                >
+                  Semua jam WIB
+                </Text>
+              </View>
+
+              <AppButton
+                label={planner.isPending ? 'Menghitung…' : 'Hitung pratinjau'}
+                icon="refresh"
+                highlighted
+                disabled={locked || planner.hasStartedPlanned}
+                onPress={async () => {
+                  const ok = await planner.generatePreview();
+                  if (ok) {
+                    router.push('/schedule/preview');
+                  }
+                }}
+              />
+            </View>
+          }
+        />
+
+        {planner.isDemoMode ? (
+          <PaperCard color={colors.surfaceMuted}>
+            <Text
+              style={[
+                uiTextStyles.bodySmall,
+                { color: colors.inkSecondary, marginBottom: 8 },
+              ]}
+            >
+              Jam demo saat ini: {dateTimeLabel(planner.now)}
+            </Text>
+            <AppButton
+              label="Majukan jam demo ke sesi berikutnya"
+              icon="skipForward"
+              secondary
+              compact
+              disabled={planner.isPending}
+              onPress={planner.advanceDemoClock}
+            />
+          </PaperCard>
+        ) : null}
+
+        {missing === '1' ? (
+          <ErrorNotice message="Hitung pratinjau terlebih dahulu." />
+        ) : null}
+
+        {planner.hasStartedPlanned ? (
+          <Notice
+            title="Catat progres dahulu"
+            message="Tutup progres sesi yang sudah mulai sebelum menyusun ulang."
+            tone="warning"
+          />
+        ) : null}
+
+        {planner.needsReschedule ? (
+          <Notice
+            title="Jadwal perlu ditinjau"
+            message={`Data berubah. ${planner.invalidPlannedIds.length} sesi mendatang tidak sesuai data terbaru.`}
+            tone="warning"
+          />
+        ) : null}
+
+        {/* Kartu Pulihkan Rencana Sesi Terlewat */}
+        {showMissedRecovery && latestMissed && latestMissedTask ? (
+          <PaperCard color={colors.infoBg}>
+            <SectionHeader
+              title="Pulihkan rencana sesi terlewat"
+              subtitle={`Sesi ${latestMissedTask.title} (${minutesBetween(latestMissed.startsAt, latestMissed.endsAt)} mnt) terlewat. Pilih cara memulihkan sisa ${latestMissedTask.remainingMinutes} menit sebelum tenggat.`}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flex: 1, minWidth: 140 }}>
+                <AppButton
+                  label="Sebar ke slot tersisa"
+                  icon="calendar"
+                  secondary
+                  compact
+                  disabled={locked || planner.hasStartedPlanned}
+                  onPress={async () => {
+                    const ok = await planner.generatePreview();
+                    if (ok) router.push('/schedule/preview');
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 140 }}>
+                <AppButton
+                  label="Cari slot pengganti"
+                  icon="clock"
+                  secondary
+                  compact
+                  disabled={locked}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/schedule/suggest-time',
+                      params: {
+                        taskId: latestMissedTask.id,
+                        shortfall: String(
+                          minutesBetween(
+                            latestMissed.startsAt,
+                            latestMissed.endsAt,
+                          ),
+                        ),
+                      },
+                    })
+                  }
+                />
+              </View>
+            </View>
+          </PaperCard>
+        ) : null}
+
+        <ErrorNotice message={planner.error} />
+
+        {/* Smart Pacing (F3) */}
+        <PaperCard>
+          <SectionHeader
+            title="Jeda istirahat sehat"
+            subtitle="Pecah sesi panjang dengan jeda rehat otomatis saat menghitung pratinjau."
+          />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <SelectChip
+              label="Tanpa jeda otomatis"
+              selected={planner.pacingConfig === null}
+              disabled={planner.isPending}
+              onPress={() => void planner.setPacingConfig(null)}
+            />
+            <SelectChip
+              label={PACING_BALANCED_60_10.label}
+              selected={planner.pacingConfig?.id === '60_10'}
+              disabled={planner.isPending}
+              onPress={() => void planner.setPacingConfig(PACING_BALANCED_60_10)}
+            />
+            <SelectChip
+              label={PACING_DEEP_90_15.label}
+              selected={planner.pacingConfig?.id === '90_15'}
+              disabled={planner.isPending}
+              onPress={() => void planner.setPacingConfig(PACING_DEEP_90_15)}
+            />
+          </View>
+        </PaperCard>
+
+        {/* Ekspor .ics (F4) & Wawasan Belajar (F7) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            marginBottom: AppLayout.space12,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <AppButton
+              label="Ekspor .ics"
+              icon="download"
+              secondary
+              compact
+              onPress={() => void handleExportIcs()}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              label="Wawasan belajar"
+              icon="barChart"
+              secondary
+              compact
+              onPress={() => router.push('/insights')}
+            />
+          </View>
+        </View>
+
+        {/* Visualisasi Linimasa 14 Hari */}
+        <ScheduleVisualizerCard />
+
+        {/* Ringkasan Minggu Ini (Senin-Minggu WIB) */}
+        <WeeklySummaryCard />
+
+        <SectionHeader
+          title="Sesi terjadwal"
+          subtitle={`${sessions.length} total sesi · revisi ${planner.snapshot.revision}`}
+        />
+
+        {sessions.length === 0 ? (
+          <EmptyState
+            title="Belum ada jadwal terkonfirmasi"
+            message="Tekan Hitung pratinjau untuk melihat usulan sesi belajar selama 14 hari ke depan."
+          />
+        ) : (
+          <PaperCard>
+            {sessions.map((s, idx) => {
+              const curDate = dateLabel(s.startsAt);
+              const prevDate =
+                idx > 0 ? dateLabel(sessions[idx - 1].startsAt) : null;
+              const task = planner.taskById(s.taskId);
+              const isInvalid = invalidIds.has(s.id);
+              const dur = minutesBetween(s.startsAt, s.endsAt);
+
+              return (
+                <View key={s.id}>
+                  {curDate !== prevDate ? (
+                    <Text
+                      style={[
+                        uiTextStyles.titleMedium,
+                        {
+                          color: colors.ink,
+                          marginTop: idx === 0 ? 0 : 14,
+                          marginBottom: 8,
+                        },
+                      ]}
+                    >
+                      {curDate}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    onPress={() => router.push(`/session/${s.id}`)}
+                    style={{ paddingVertical: 10 }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text
+                        style={[
+                          uiTextStyles.mono,
+                          { color: colors.onPrimarySoft },
+                        ]}
+                      >
+                        {clockLabel(s.startsAt)} – {clockLabel(s.endsAt)} WIB
+                      </Text>
+                      <StatusBadge
+                        label={
+                          isInvalid ? 'Perlu diperbarui' : statusLabel(s.status)
+                        }
+                        tone={
+                          isInvalid
+                            ? 'warning'
+                            : s.status === 'completed'
+                              ? 'success'
+                              : s.status === 'missed'
+                                ? 'danger'
+                                : s.status === 'cancelled'
+                                  ? 'neutral'
+                                  : 'info'
+                        }
+                      />
+                    </View>
+                    <Text
+                      style={[uiTextStyles.titleMedium, { color: colors.ink }]}
+                    >
+                      {task?.title ?? s.taskId}
+                    </Text>
+                    <Text
+                      style={[
+                        uiTextStyles.bodySmall,
+                        { color: colors.inkSecondary, marginTop: 2 },
+                      ]}
+                    >
+                      {dur} menit
+                      {s.remainingAfter !== null
+                        ? ` · sisa setelah sesi: ${s.remainingAfter} mnt`
+                        : ''}
+                    </Text>
+                  </Pressable>
+                  {idx < sessions.length - 1 ? <Divider /> : null}
+                </View>
+              );
+            })}
+          </PaperCard>
+        )}
+      </PageContent>
+
+      {/* Modal Salin .ics fallback */}
+      <Modal
+        visible={icsFallback !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIcsFallback(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(16,24,38,0.54)',
+            justifyContent: 'center',
+            padding: AppLayout.page,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: AppLayout.navigationRadius,
+              padding: AppLayout.section,
+              maxHeight: '80%',
+            }}
+          >
+            <Text style={[uiTextStyles.titleLarge, { color: colors.ink }]}>
+              Ekspor .ics ({icsFallback?.count ?? 0} sesi)
+            </Text>
+            <Text
+              style={[
+                uiTextStyles.bodySmall,
+                { color: colors.inkSecondary, marginTop: 6, marginBottom: 12 },
+              ]}
+            >
+              Unduh langsung file iCalendar (.ics) atau salin isinya untuk
+              diimpor ke Google Calendar maupun kalender perangkat.
+            </Text>
+            <ScrollView
+              style={{
+                maxHeight: 220,
+                backgroundColor: colors.surfaceMuted,
+                borderRadius: 10,
+                padding: 10,
+              }}
+            >
+              <Text selectable style={[uiTextStyles.mono, { fontSize: 11, color: colors.ink }]}>
+                {icsFallback?.content ?? ''}
+              </Text>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+              <View style={{ flex: 1, minWidth: 96 }}>
+                <AppButton
+                  label="Tutup"
+                  secondary
+                  compact
+                  onPress={() => setIcsFallback(null)}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 112 }}>
+                <AppButton
+                  label="Salin isi .ics"
+                  icon="copy"
+                  secondary={Platform.OS === 'web'}
+                  compact
+                  onPress={async () => {
+                    if (icsFallback) {
+                      await Clipboard.setStringAsync(icsFallback.content);
+                    }
+                    setIcsFallback(null);
+                    Alert.alert('Disalin', 'Isi file .ics berhasil disalin.');
+                  }}
+                />
+              </View>
+              {Platform.OS === 'web' ? (
+                <View style={{ flex: 1, minWidth: 120 }}>
+                  <AppButton
+                    label="Unduh .ics"
+                    icon="download"
+                    compact
+                    onPress={() => {
+                      if (icsFallback) {
+                        downloadIcsOnWeb(icsFallback.content);
+                      }
+                      setIcsFallback(null);
+                    }}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}

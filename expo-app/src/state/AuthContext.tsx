@@ -1,0 +1,359 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+import { getPlatformLocalCache } from '../data/platformCache';
+import {
+  getPlatformSecureStorage,
+  verifySecureStorageAccess,
+} from '../data/platformStorage';
+import { getSupabaseClient } from '../data/supabaseClient';
+
+export type RegisterOutcome = 'signed_in' | 'needs_confirmation' | 'failed';
+
+export interface AuthContextValue {
+  readonly signedIn: boolean;
+  readonly isDemo: boolean;
+  readonly isCloud: boolean;
+  readonly isCloudConfigured: boolean;
+  readonly restoring: boolean;
+  readonly userId: string | null;
+  readonly email: string | null;
+  readonly userName: string | null;
+  readonly error: string | null;
+  readonly client: SupabaseClient | null;
+  clearError: () => void;
+  enterDemo: () => void;
+  signIn: (email: string, password: string) => Promise<boolean>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+  ) => Promise<RegisterOutcome>;
+  resendConfirmation: (email: string) => Promise<boolean>;
+  logout: () => Promise<boolean>;
+  handleUnauthenticated: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+const WEB_DEMO_SESSION_KEY = 'waktutugas.demo_tab_active';
+
+function readWebDemoFlag(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(WEB_DEMO_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeWebDemoFlag(active: boolean): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    if (active) {
+      window.sessionStorage.setItem(WEB_DEMO_SESSION_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(WEB_DEMO_SESSION_KEY);
+    }
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
+function mapAuthErrorMessage(err: { message?: string; code?: string }): string {
+  const lower = (err.message ?? '').toLowerCase();
+  if (
+    lower.includes('email not confirmed') ||
+    err.code === 'email_not_confirmed'
+  ) {
+    return 'Email belum dikonfirmasi. Periksa kotak masuk email Anda.';
+  }
+  if (
+    lower.includes('invalid login credentials') ||
+    err.code === 'invalid_credentials'
+  ) {
+    return 'Email atau kata sandi tidak sesuai.';
+  }
+  return err.message ?? 'Gagal memproses autentikasi.';
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const client = useMemo(() => getSupabaseClient(), []);
+  const secureStorage = useMemo(() => getPlatformSecureStorage(), []);
+
+  const [restoring, setRestoring] = useState<boolean>(true);
+  const [signedIn, setSignedIn] = useState<boolean>(false);
+  const [isDemo, setIsDemo] = useState<boolean>(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const storageFailedRef = useRef<boolean>(false);
+
+  const applySession = useCallback((next: Session | null) => {
+    setSession(next);
+    if (next) {
+      writeWebDemoFlag(false);
+      setIsDemo(false);
+      setSignedIn(true);
+    } else if (!readWebDemoFlag()) {
+      setSignedIn(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    (async () => {
+      const storageOk = await verifySecureStorageAccess(secureStorage);
+      if (!active) return;
+      if (!storageOk) {
+        storageFailedRef.current = true;
+        setSignedIn(false);
+        setSession(null);
+        setError(
+          'Penyimpanan sesi aman gagal diakses. Masuk dinonaktifkan demi keamanan.',
+        );
+        setRestoring(false);
+        return;
+      }
+
+      if (client) {
+        try {
+          const { data } = await client.auth.getSession();
+          if (active) {
+            if (data.session) {
+              writeWebDemoFlag(false);
+              applySession(data.session);
+            } else if (readWebDemoFlag()) {
+              setIsDemo(true);
+              setSignedIn(true);
+            } else {
+              applySession(null);
+            }
+          }
+        } catch {
+          if (active) applySession(null);
+        }
+        const sub = client.auth.onAuthStateChange((_event, nextSession) => {
+          if (!active || storageFailedRef.current) return;
+          applySession(nextSession);
+        });
+        subscription = sub.data.subscription;
+      } else if (active && readWebDemoFlag()) {
+        setIsDemo(true);
+        setSignedIn(true);
+      }
+      if (active) setRestoring(false);
+    })();
+
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
+  }, [client, secureStorage, applySession]);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const enterDemo = useCallback(() => {
+    setError(null);
+    setSession(null);
+    writeWebDemoFlag(true);
+    setIsDemo(true);
+    setSignedIn(true);
+  }, []);
+
+  const signIn = useCallback(
+    async (emailInput: string, passwordInput: string): Promise<boolean> => {
+      if (!client) return false;
+      setError(null);
+      const storageOk = await verifySecureStorageAccess(secureStorage);
+      if (!storageOk) {
+        storageFailedRef.current = true;
+        setError(
+          'Penyimpanan sesi aman gagal diakses. Masuk dinonaktifkan demi keamanan.',
+        );
+        return false;
+      }
+      try {
+        const { data, error: authErr } = await client.auth.signInWithPassword({
+          email: emailInput.trim(),
+          password: passwordInput,
+        });
+        if (authErr) {
+          setError(mapAuthErrorMessage(authErr));
+          return false;
+        }
+        setIsDemo(false);
+        applySession(data.session ?? null);
+        return true;
+      } catch {
+        setError(
+          'Layanan belum dapat dihubungi. Periksa koneksi lalu coba lagi.',
+        );
+        return false;
+      }
+    },
+    [client, secureStorage, applySession],
+  );
+
+  const register = useCallback(
+    async (
+      nameInput: string,
+      emailInput: string,
+      passwordInput: string,
+    ): Promise<RegisterOutcome> => {
+      if (!client) return 'failed';
+      setError(null);
+      const storageOk = await verifySecureStorageAccess(secureStorage);
+      if (!storageOk) {
+        storageFailedRef.current = true;
+        setError(
+          'Penyimpanan sesi aman gagal diakses. Pendaftaran dinonaktifkan demi keamanan.',
+        );
+        return 'failed';
+      }
+      try {
+        const { data, error: authErr } = await client.auth.signUp({
+          email: emailInput.trim(),
+          password: passwordInput,
+          options: { data: { full_name: nameInput.trim() } },
+        });
+        if (authErr) {
+          setError(mapAuthErrorMessage(authErr));
+          return 'failed';
+        }
+        setIsDemo(false);
+        if (data.session) {
+          applySession(data.session);
+          return 'signed_in';
+        }
+        return 'needs_confirmation';
+      } catch {
+        setError(
+          'Pendaftaran belum terkonfirmasi. Periksa email sebelum mencoba lagi.',
+        );
+        return 'failed';
+      }
+    },
+    [client, secureStorage, applySession],
+  );
+
+  const resendConfirmation = useCallback(
+    async (emailInput: string): Promise<boolean> => {
+      if (!client) return false;
+      setError(null);
+      try {
+        const { error: authErr } = await client.auth.resend({
+          type: 'signup',
+          email: emailInput.trim(),
+        });
+        if (authErr) {
+          setError(mapAuthErrorMessage(authErr));
+          return false;
+        }
+        return true;
+      } catch {
+        setError('Email belum dapat dikirim. Periksa koneksi lalu coba lagi.');
+        return false;
+      }
+    },
+    [client],
+  );
+
+  const logout = useCallback(async (): Promise<boolean> => {
+    const prevUserId = session?.user.id ?? null;
+    setError(null);
+    if (client) {
+      try {
+        await client.auth.signOut();
+      } catch {
+        try {
+          await client.auth.signOut({ scope: 'local' });
+        } catch {}
+      }
+    }
+    try {
+      const cache = await getPlatformLocalCache();
+      if (prevUserId) {
+        await cache.clearCache(prevUserId);
+      } else {
+        await cache.clearAll();
+      }
+    } catch {
+      setError(
+        'Gagal membersihkan cache atau sesi lokal. Coba keluar lagi sebelum berganti akun.',
+      );
+      return false;
+    }
+    writeWebDemoFlag(false);
+    setIsDemo(false);
+    setSession(null);
+    setSignedIn(false);
+    return true;
+  }, [client, session]);
+
+  const handleUnauthenticated = useCallback(() => {
+    void logout();
+  }, [logout]);
+
+  const userName = useMemo(() => {
+    if (isDemo) return null;
+    const raw = session?.user?.user_metadata?.full_name;
+    return typeof raw === 'string' && raw.trim().length > 0 ? raw : null;
+  }, [isDemo, session]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      signedIn,
+      isDemo,
+      isCloud: client !== null && !isDemo,
+      isCloudConfigured: client !== null,
+      restoring,
+      userId: isDemo ? null : (session?.user.id ?? null),
+      email: isDemo ? null : (session?.user.email ?? null),
+      userName,
+      error,
+      client,
+      clearError,
+      enterDemo,
+      signIn,
+      register,
+      resendConfirmation,
+      logout,
+      handleUnauthenticated,
+    }),
+    [
+      signedIn,
+      isDemo,
+      client,
+      restoring,
+      session,
+      userName,
+      error,
+      clearError,
+      enterDemo,
+      signIn,
+      register,
+      resendConfirmation,
+      logout,
+      handleUnauthenticated,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth harus dipanggil di dalam AuthProvider.');
+  }
+  return ctx;
+}
