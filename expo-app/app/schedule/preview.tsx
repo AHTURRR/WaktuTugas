@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScheduleVisualizerCard } from '../../src/components/ScheduleVisualizerCard';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -31,6 +32,7 @@ import { AppLayout } from '../../src/theme/tokens';
 export default function PreviewScreen() {
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
 
   const p = planner.preview;
@@ -83,6 +85,10 @@ export default function PreviewScreen() {
               onPress={async () => {
                 const ok = await planner.confirmSchedule();
                 if (ok) {
+                  showToast({
+                    message: 'Jadwal 14 hari berhasil dikonfirmasi',
+                    tone: 'success',
+                  });
                   router.replace('/(tabs)/schedule');
                 }
               }}

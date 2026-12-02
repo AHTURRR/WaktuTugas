@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
+import { ListCardSkeleton } from '../src/components/SkeletonLoader';
+import { useToast } from '../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -26,6 +28,7 @@ import { AppLayout } from '../src/theme/tokens';
 export default function WhatsAppScreen() {
   const auth = useAuth();
   const planner = usePlanner();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
 
   const [phone, setPhone] = useState('');
@@ -52,7 +55,20 @@ export default function WhatsAppScreen() {
           enabled: opts?.enabled,
         });
         setSettings(result);
-        if (action !== 'status') setCode('');
+        if (action !== 'status') {
+          setCode('');
+          showToast({
+            message:
+              action === 'verify_code'
+                ? 'Nomor WhatsApp berhasil diverifikasi'
+                : action === 'enable'
+                  ? opts?.enabled
+                    ? 'Pengingat WhatsApp diaktifkan'
+                    : 'Pengingat WhatsApp dijeda'
+                  : 'Kode verifikasi dikirim ke WhatsApp',
+            tone: 'success',
+          });
+        }
         if (action === 'request_code') setPhone('');
       } catch (e) {
         if (e instanceof WhatsAppApiException) {
@@ -94,10 +110,8 @@ export default function WhatsAppScreen() {
         />
       ) : (
         <>
-          {busy ? (
-            <View style={{ marginBottom: AppLayout.space12, alignItems: 'center' }}>
-              <ActivityIndicator color={colors.primary} />
-            </View>
+          {busy && settings === null ? (
+            <ListCardSkeleton rows={2} />
           ) : null}
 
           <ErrorNotice message={error} />

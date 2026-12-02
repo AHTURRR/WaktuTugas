@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useAppTheme } from '../theme/ThemeContext';
 
-const LOGO_SOURCE = require('../../assets/images/waktutugas-logo.jpg');
+const LOGO_SOURCE = require('../../assets/images/logo-waktutugas.png');
 
 export function BrandLogo({
   size = 38,

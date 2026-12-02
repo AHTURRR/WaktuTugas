@@ -1,8 +1,10 @@
-import React from 'react';
-import { Platform, Pressable, Text, View, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, RefreshControl, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { KpiSkeleton, ListCardSkeleton } from '../../src/components/SkeletonLoader';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -39,7 +41,16 @@ export default function HomeScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { showToast } = useToast();
   const isDesktop = useIsDesktopWeb();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await planner.fetchSnapshot();
+    setRefreshing(false);
+    showToast({ message: 'Ringkasan diperbarui', tone: 'success' });
+  };
 
   const tasks = planner.snapshot.tasks;
   const active = tasks
@@ -145,22 +156,22 @@ export default function HomeScreen() {
             value: String(active.length),
             hint:
               overdue.length > 0
-                ? `${overdue.length} lewat tenggat`
-                : 'Semua tepat waktu',
+                ? `${overdue.length} terlambat`
+                : 'Tepat waktu',
             tone: overdue.length > 0 ? 'danger' : 'neutral',
             icon: 'tasks',
           },
           {
             label: 'Sisa beban',
             value: formatMinutesDuration(totalRemaining),
-            hint: 'Total estimasi',
+            hint: 'Total beban',
             tone: totalRemaining > 600 ? 'warning' : 'neutral',
             icon: 'clock',
           },
           {
             label: 'Sesi hari ini',
             value: String(todaySessions.length),
-            hint: todayLabel,
+            hint: 'Jadwal WIB',
             tone: todaySessions.length > 0 ? 'success' : 'neutral',
             icon: 'calendar',
           },
@@ -695,7 +706,16 @@ export default function HomeScreen() {
   );
 
   return (
-    <PageContent wide>
+    <PageContent
+      wide
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          tintColor={colors.primary}
+        />
+      }
+    >
       <OfflineBanner />
       {isDesktop ? (
         <PageHeading
@@ -703,7 +723,14 @@ export default function HomeScreen() {
           subtitle={`${todayLabel} · Waktu Indonesia Barat (WIB)`}
         />
       ) : null}
-      <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
+      {planner.isPending && tasks.length === 0 ? (
+        <>
+          <KpiSkeleton />
+          <ListCardSkeleton rows={3} />
+        </>
+      ) : (
+        <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
+      )}
       <View style={{ height: AppLayout.space8 }} />
     </PageContent>
   );

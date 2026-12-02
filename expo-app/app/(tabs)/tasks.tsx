@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { BottomSheet } from '../../src/components/BottomSheet';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { ListCardSkeleton } from '../../src/components/SkeletonLoader';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -47,8 +50,12 @@ export default function TasksScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { showToast } = useToast();
 
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
+  const [quickEditTask, setQuickEditTask] = useState<Task | null>(null);
+  const [quickMinutes, setQuickMinutes] = useState(60);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [selectedFocusMode, setSelectedFocusMode] = useState<FocusMode | null>(
@@ -145,6 +152,18 @@ export default function TasksScreen() {
     <>
       <PageContent
         wide
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await planner.fetchSnapshot();
+              setRefreshing(false);
+              showToast({ message: 'Daftar tugas diperbarui', tone: 'success' });
+            }}
+            tintColor={colors.primary}
+          />
+        }
         actions={
           <AppButton
             label="Tambah tugas"
@@ -278,7 +297,9 @@ export default function TasksScreen() {
           </PaperCard>
         ) : null}
 
-        {allTasks.length === 0 && !planner.isPending ? (
+        {allTasks.length === 0 && planner.isPending ? (
+          <ListCardSkeleton rows={4} />
+        ) : allTasks.length === 0 && !planner.isPending ? (
           <EmptyState
             title="Belum ada tugas"
             message="Tambahkan tugas pertama untuk mulai merencanakan tenggat dan waktu belajarmu."
@@ -510,19 +531,22 @@ export default function TasksScreen() {
                             onPress={async () => {
                               const ok = await planner.duplicateTask(task, 7);
                               if (ok) {
-                                Alert.alert(
-                                  'Tugas diduplikasi',
-                                  `"${task.title}" berhasil diduplikasi dengan tenggat +7 hari.`,
-                                );
+                                showToast({
+                                  message: `"${task.title}" diduplikasi (+7 hari)`,
+                                  tone: 'success',
+                                });
                               }
                             }}
                           />
                           <ActionChip
                             icon="edit"
-                            label="Ubah"
+                            label="Ubah cepat"
                             disabled={locked}
                             color={colors.primary}
-                            onPress={() => router.push(`/task/${task.id}`)}
+                            onPress={() => {
+                              setQuickEditTask(task);
+                              setQuickMinutes(task.remainingMinutes);
+                            }}
                           />
                           <ActionChip
                             icon="trash"
@@ -542,12 +566,106 @@ export default function TasksScreen() {
         )}
       </PageContent>
 
+      <BottomSheet
+        visible={quickEditTask !== null}
+        title={quickEditTask?.title ?? 'Ubah cepat tugas'}
+        subtitle={
+          quickEditTask?.course
+            ? `${quickEditTask.course} · atur sisa menit`
+            : 'Sesuaikan perkiraan sisa menit pengerjaan'
+        }
+        onClose={() => setQuickEditTask(null)}
+      >
+        <View style={{ gap: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: 14,
+              padding: 12,
+            }}
+          >
+            <AppButton
+              label="-15m"
+              secondary
+              compact
+              onPress={() => setQuickMinutes((m) => Math.max(0, m - 15))}
+            />
+            <Text
+              style={[
+                uiTextStyles.headlineSmall,
+                { color: colors.ink, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {quickMinutes} menit
+            </Text>
+            <AppButton
+              label="+15m"
+              secondary
+              compact
+              onPress={() => setQuickMinutes((m) => m + 15)}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[30, 60, 90, 120, 180].map((preset) => (
+              <SelectChip
+                key={preset}
+                label={`${preset} mnt`}
+                selected={quickMinutes === preset}
+                onPress={() => setQuickMinutes(preset)}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Detail penuh"
+                secondary
+                onPress={() => {
+                  const t = quickEditTask;
+                  setQuickEditTask(null);
+                  if (t) router.push(`/task/${t.id}`);
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Simpan"
+                icon="check"
+                disabled={locked}
+                onPress={async () => {
+                  const t = quickEditTask;
+                  setQuickEditTask(null);
+                  if (!t) return;
+                  const ok = await planner.saveTask({
+                    id: t.id,
+                    title: t.title,
+                    course: t.course,
+                    deadline: t.deadlineAt,
+                    remaining: quickMinutes,
+                    expectedRevision: planner.getLatestRevision(),
+                  });
+                  if (ok) {
+                    showToast({
+                      message: `Sisa menit "${t.title}" diubah ke ${quickMinutes} mnt`,
+                      tone: 'success',
+                    });
+                  }
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      </BottomSheet>
+
       <ConfirmModal
         visible={deleteTarget !== null}
         title="Hapus tugas?"
         message={
           deleteTarget
-            ? `Tugas "${deleteTarget.title}" dan seluruh sesi belajar terkait akan dihapus permanen.`
+            ? `Tugas "${deleteTarget.title}" dan seluruh sesi belajar terkait akan dihapus.`
             : ''
         }
         confirmLabel="Hapus tugas"
@@ -556,10 +674,29 @@ export default function TasksScreen() {
           const target = deleteTarget;
           setDeleteTarget(null);
           if (!target) return;
-          await planner.deleteTask(target.id, {
+          const ok = await planner.deleteTask(target.id, {
             confirmed: true,
             expectedRevision: planner.snapshot.revision,
           });
+          if (ok) {
+            showToast({
+              message: `"${target.title}" dihapus`,
+              tone: 'info',
+              actionLabel: 'Urungkan',
+              onAction: () => {
+                void planner.saveTask({
+                  title: target.title,
+                  course: target.course,
+                  deadline: target.deadlineAt,
+                  remaining: target.remainingMinutes,
+                  notes: target.notes,
+                  referenceUrl: target.referenceUrl,
+                  focusMode: target.focusMode,
+                  expectedRevision: planner.getLatestRevision(),
+                });
+              },
+            });
+          }
         }}
       />
     </>

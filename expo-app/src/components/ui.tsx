@@ -32,11 +32,13 @@ export function PageContent({
   children,
   actions,
   wide = false,
+  refreshControl,
   contentContainerStyle,
 }: {
   children: React.ReactNode;
   actions?: React.ReactNode;
   wide?: boolean;
+  refreshControl?: React.ReactElement<React.ComponentProps<typeof ScrollView>['refreshControl'] extends infer R ? (R extends React.ReactElement<infer P> ? P : never) : never>;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
@@ -51,6 +53,7 @@ export function PageContent({
     >
       <ScrollView
         style={styles.flex}
+        refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[
@@ -138,7 +141,7 @@ export function KpiStrip({
               ? [colors.warningBg, colors.warningInk, 'clock' as DesignIconName]
               : item.tone === 'success'
                 ? [colors.primarySoft, colors.primary, 'checkCircle' as DesignIconName]
-                : [colors.surfaceMuted, colors.inkSecondary, 'tasks' as DesignIconName];
+                : [colors.primarySoft, colors.primary, 'tasks' as DesignIconName];
         return (
           <View
             key={item.label}
@@ -151,13 +154,7 @@ export function KpiStrip({
               },
             ]}
           >
-            <View style={styles.kpiHeaderRow}>
-              <Text
-                numberOfLines={1}
-                style={[styles.kpiLabel, { color: colors.inkMuted }]}
-              >
-                {item.label}
-              </Text>
+            <View style={styles.kpiTopRow}>
               <View style={[styles.kpiIconCircle, { backgroundColor: iconBg }]}>
                 <DesignIcon
                   name={item.icon ?? fallbackIcon}
@@ -166,17 +163,24 @@ export function KpiStrip({
                   filled
                 />
               </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.kpiValue, { color: valueColor }]}
+              >
+                {item.value}
+              </Text>
             </View>
             <Text
               numberOfLines={1}
-              style={[styles.kpiValue, { color: valueColor }]}
+              style={[styles.kpiLabel, { color: colors.ink }]}
             >
-              {item.value}
+              {item.label}
             </Text>
             {item.hint ? (
               <Text
                 numberOfLines={1}
-                style={[styles.kpiHint, { color: colors.inkSecondary }]}
+                style={[styles.kpiHint, { color: colors.inkMuted }]}
               >
                 {item.hint}
               </Text>
@@ -284,7 +288,7 @@ export function FocusPanel({
   icon?: DesignIconName;
   useBrandLogo?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   return (
     <View
       style={[
@@ -293,8 +297,19 @@ export function FocusPanel({
           backgroundColor: colors.panel,
           borderColor: colors.panelMuted,
         },
+        Platform.OS === 'web'
+          ? ({
+              backgroundImage: isDark
+                ? 'linear-gradient(135deg, #091324 0%, #0D2240 48%, #0E3B4A 82%, #0D4B45 100%)'
+                : 'linear-gradient(135deg, #07152B 0%, #0B2D5C 48%, #0B5563 82%, #0F766E 100%)',
+              boxShadow: isDark
+                ? '0 16px 36px rgba(0, 0, 0, 0.45)'
+                : '0 16px 34px rgba(11, 45, 92, 0.24)',
+            } as unknown as ViewStyle)
+          : null,
       ]}
     >
+      {/* Top Cobalt-Teal-Green Brand Gradient Bar */}
       <View
         pointerEvents="none"
         style={[
@@ -302,45 +317,94 @@ export function FocusPanel({
           { backgroundColor: colors.gradientMid },
           Platform.OS === 'web'
             ? ({
-                backgroundImage: `linear-gradient(90deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 55%, ${colors.gradientEnd} 100%)`,
+                backgroundImage: `linear-gradient(90deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 52%, ${colors.gradientEnd} 100%)`,
               } as unknown as ViewStyle)
             : null,
         ]}
       />
-      <View style={styles.rowCenter}>
-        {useBrandLogo ? (
-          <BrandLogo size={38} />
-        ) : (
-          <View
+
+      {/* Supporting Orbital Arc & Ambient Glow behind Top-Right Emblem */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.heroAmbientGlow,
+          { backgroundColor: `${colors.gradientMid}20` },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.heroOrbitRing,
+          { borderColor: `${colors.gradientEnd}33` },
+        ]}
+      />
+
+      {/* Enlarged Floating WaktuTugas Logo in Top-Right Corner */}
+      {useBrandLogo ? (
+        <View pointerEvents="none" style={styles.heroLogoCorner}>
+          <BrandLogo
+            size={84}
             style={[
-              styles.focusIconCircle,
+              styles.heroLogoCard,
               {
-                backgroundColor: `${colors.gradientMid}22`,
-                borderColor: `${colors.gradientMid}44`,
+                borderColor: 'rgba(255, 255, 255, 0.28)',
               },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow: '0 14px 28px rgba(6, 20, 42, 0.38)',
+                  } as unknown as ViewStyle)
+                : null,
             ]}
-          >
-            <DesignIcon
-              name={icon}
-              size={18}
-              color={colors.gradientStart}
-              filled
-            />
-          </View>
-        )}
-        <Text
+          />
+        </View>
+      ) : null}
+
+      <View
+        style={[
+          styles.rowCenter,
+          useBrandLogo ? { paddingRight: 96 } : undefined,
+        ]}
+      >
+        <View
           style={[
-            styles.eyebrow,
-            { color: colors.gradientMid, marginLeft: AppLayout.space12 },
+            styles.focusIconCircle,
+            {
+              backgroundColor: 'rgba(255, 255, 255, 0.12)',
+              borderColor: 'rgba(255, 255, 255, 0.20)',
+            },
           ]}
         >
-          {eyebrow}
-        </Text>
+          <DesignIcon
+            name={icon}
+            size={16}
+            color={colors.gradientEnd}
+            filled
+          />
+        </View>
+        <View
+          style={[
+            styles.eyebrowPill,
+            {
+              backgroundColor: 'rgba(255, 255, 255, 0.10)',
+              borderColor: 'rgba(255, 255, 255, 0.16)',
+              marginLeft: 10,
+            },
+          ]}
+        >
+          <Text style={[styles.eyebrow, { color: '#E2F8F5' }]}>
+            {eyebrow}
+          </Text>
+        </View>
       </View>
+
       <Text
         style={[
           styles.displayTitle,
-          { color: colors.onPanel, marginTop: AppLayout.space16 },
+          {
+            color: colors.onPanel,
+            marginTop: 18,
+            paddingRight: useBrandLogo ? 92 : 0,
+          },
         ]}
       >
         {title}
@@ -349,7 +413,11 @@ export function FocusPanel({
         <Text
           style={[
             styles.bodyMedium,
-            { color: colors.onPanel, marginTop: AppLayout.space8, opacity: 0.78 },
+            {
+              color: colors.onPanel,
+              marginTop: AppLayout.space8,
+              opacity: 0.84,
+            },
           ]}
         >
           {description}
@@ -628,6 +696,12 @@ export function AppButton({
           borderWidth: secondary || isDisabled ? 1 : 0,
           transform: pressed && !isDisabled ? [{ scale: 0.985 }] : undefined,
         },
+        highlighted && !isDisabled && Platform.OS === 'web'
+          ? ({
+              backgroundImage: `linear-gradient(135deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 65%, ${colors.gradientEnd} 100%)`,
+              boxShadow: '0 8px 20px rgba(11, 94, 215, 0.30)',
+            } as unknown as ViewStyle)
+          : null,
         style,
       ]}
     >
@@ -1142,21 +1216,21 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: AppLayout.miniCardRadius,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     minWidth: 0,
   },
-  kpiHeaderRow: {
+  kpiTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 6,
     marginBottom: 8,
   },
   kpiIconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -1164,21 +1238,55 @@ const styles = StyleSheet.create({
   kpiLabel: {
     fontFamily: AppFonts.sans,
     fontSize: 12,
-    fontWeight: '600',
-    flex: 1,
+    fontWeight: '700',
   },
   kpiValue: {
     fontFamily: AppFonts.mono,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 19,
+    lineHeight: 24,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+    textAlign: 'right',
   },
   kpiHint: {
     fontFamily: AppFonts.sans,
-    fontSize: 11.5,
-    lineHeight: 16,
-    marginTop: 3,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  heroAmbientGlow: {
+    position: 'absolute',
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    top: -64,
+    right: -46,
+  },
+  heroOrbitRing: {
+    position: 'absolute',
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    borderWidth: 1.5,
+    top: -28,
+    right: -28,
+  },
+  heroLogoCorner: {
+    position: 'absolute',
+    top: 18,
+    right: 18,
+    zIndex: 2,
+  },
+  heroLogoCard: {
+    borderWidth: 2,
+    transform: [{ rotate: '4deg' }],
+  },
+  eyebrowPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   sessionRow: {
     flexDirection: 'row',
@@ -1264,13 +1372,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  eyebrowPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
   },
   eyebrowDot: {
     width: 6,

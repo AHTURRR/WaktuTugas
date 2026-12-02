@@ -1,5 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   EmptyState,
   FocusPanel,
@@ -37,6 +42,7 @@ export default function StudyInsightsScreen() {
   return (
     <PageContent>
       <FocusPanel
+        useBrandLogo
         eyebrow="REFLEKSI PRIBADI"
         icon="checkCircle"
         title={
@@ -126,23 +132,7 @@ export default function StudyInsightsScreen() {
                         {stat.completedSessions} sesi)
                       </Text>
                     </View>
-                    <View
-                      style={{
-                        height: 8,
-                        borderRadius: 999,
-                        backgroundColor: colors.primarySoft,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <View
-                        style={{
-                          height: '100%',
-                          width: `${Math.round(ratio * 100)}%`,
-                          backgroundColor: colors.primary,
-                          borderRadius: 999,
-                        }}
-                      />
-                    </View>
+                    <AnimatedBar ratio={ratio} color={colors.primary} trackColor={colors.primarySoft} />
                     {stat.realityFactor !== null ? (
                       <Text
                         style={[
@@ -194,6 +184,49 @@ export default function StudyInsightsScreen() {
         </>
       )}
     </PageContent>
+  );
+}
+
+function AnimatedBar({
+  ratio,
+  color,
+  trackColor,
+}: {
+  ratio: number;
+  color: string;
+  trackColor: string;
+}) {
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.value = withTiming(Math.max(0.04, Math.min(1, ratio)), {
+      duration: 420,
+    });
+  }, [progress, ratio]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${Math.round(progress.value * 100)}%`,
+  }));
+
+  return (
+    <View
+      style={{
+        height: 8,
+        borderRadius: 999,
+        backgroundColor: trackColor,
+        overflow: 'hidden',
+      }}
+    >
+      <Animated.View
+        style={[
+          {
+            height: '100%',
+            backgroundColor: color,
+            borderRadius: 999,
+          },
+          fillStyle,
+        ]}
+      />
+    </View>
   );
 }
 

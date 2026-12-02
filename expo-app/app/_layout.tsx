@@ -5,6 +5,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '../src/components/ToastProvider';
 import { AuthProvider, useAuth } from '../src/state/AuthContext';
 import { PlannerProvider } from '../src/state/PlannerContext';
 import { AppThemeProvider, useAppTheme } from '../src/theme/ThemeContext';
@@ -100,11 +101,13 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <AuthProvider>
-          <PlannerProvider>
-            <RootNavigator />
-          </PlannerProvider>
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <PlannerProvider>
+              <RootNavigator />
+            </PlannerProvider>
+          </AuthProvider>
+        </ToastProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );

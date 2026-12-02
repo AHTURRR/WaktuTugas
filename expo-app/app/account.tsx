@@ -2,6 +2,7 @@ import React from 'react';
 import { Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TimePickerField } from '../src/components/DateTimePickerField';
+import { useToast } from '../src/components/ToastProvider';
 import {
   AppButton,
   Divider,
@@ -32,6 +33,7 @@ export default function AccountScreen() {
   const auth = useAuth();
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors, preference, setPreference } = useAppTheme();
 
   const prefs = planner.localReminderPrefs;
@@ -39,6 +41,7 @@ export default function AccountScreen() {
   return (
     <PageContent>
       <FocusPanel
+        useBrandLogo
         eyebrow="RUANG PRIBADI"
         icon="user"
         title={auth.userName ?? 'Mahasiswa demo'}
@@ -212,6 +215,61 @@ export default function AccountScreen() {
           />
         </View>
       ) : null}
+
+      <SectionHeader
+        title="Status sinkronisasi"
+        subtitle="Status koneksi, revisi jadwal, dan cache baca luring."
+      />
+      <PaperCard>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 10,
+          }}
+        >
+          <StatusBadge
+            label={planner.isOfflineSnapshot ? 'Luring (cache SQLite)' : 'Terhubung'}
+            tone={planner.isOfflineSnapshot ? 'warning' : 'success'}
+            icon={planner.isOfflineSnapshot ? 'alertCircle' : 'checkCircle'}
+          />
+          <Text
+            style={[
+              uiTextStyles.mono,
+              { color: colors.inkMuted, fontSize: 12 },
+            ]}
+          >
+            Revisi #{planner.snapshot.revision}
+          </Text>
+        </View>
+        <Text
+          style={[
+            uiTextStyles.bodySmall,
+            { color: colors.inkSecondary, marginBottom: 12 },
+          ]}
+        >
+          {planner.pendingOfflineDrafts.length > 0
+            ? `${planner.pendingOfflineDrafts.length} draf progres menunggu sinkronisasi.`
+            : 'Semua catatan tugas, waktu, dan sesi telah tersinkron.'}
+        </Text>
+        <AppButton
+          label="Sinkronkan sekarang"
+          icon="refresh"
+          secondary
+          compact
+          loading={planner.isPending}
+          onPress={async () => {
+            await planner.fetchSnapshot();
+            showToast({
+              message: planner.isOfflineSnapshot
+                ? 'Masih luring — membaca dari cache lokal'
+                : 'Data berhasil disinkronkan',
+              tone: planner.isOfflineSnapshot ? 'warning' : 'success',
+            });
+          }}
+        />
+      </PaperCard>
 
       <SectionHeader
         title="Akun & penyimpanan"
