@@ -1,0 +1,743 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { BottomSheet } from '../../src/components/BottomSheet';
+import { DesignIcon } from '../../src/components/DesignIcon';
+import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { ListCardSkeleton } from '../../src/components/SkeletonLoader';
+import { useToast } from '../../src/components/ToastProvider';
+import {
+  AppButton,
+  AppTextButton,
+  AppTextField,
+  ConfirmModal,
+  EmptyState,
+  ErrorNotice,
+  KpiStrip,
+  PageContent,
+  PageHeading,
+  PaperCard,
+  SelectChip,
+  StatusBadge,
+  StatusTone,
+  uiTextStyles,
+} from '../../src/components/ui';
+import {
+  FOCUS_MODE_META,
+  FocusMode,
+  Task,
+  subtaskProgressLabel,
+} from '../../src/planner/models';
+import {
+  dateTimeLabel,
+  toWibParts,
+  wibDateToUtc,
+} from '../../src/planner/time';
+import { usePlanner } from '../../src/state/PlannerContext';
+import { useAppTheme } from '../../src/theme/ThemeContext';
+import { AppLayout } from '../../src/theme/tokens';
+
+type GroupKey = 'overdue' | 'today' | 'upcoming' | 'completed';
+
+const GROUP_META: Record<GroupKey, { label: string; tone: StatusTone }> = {
+  overdue: { label: 'Terlambat', tone: 'danger' },
+  today: { label: 'Hari ini', tone: 'warning' },
+  upcoming: { label: 'Mendatang', tone: 'info' },
+  completed: { label: 'Tugas selesai', tone: 'success' },
+};
+
+export default function TasksScreen() {
+  const planner = usePlanner();
+  const router = useRouter();
+  const { colors } = useAppTheme();
+  const { showToast } = useToast();
+
+  const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
+  const [quickEditTask, setQuickEditTask] = useState<Task | null>(null);
+  const [quickMinutes, setQuickMinutes] = useState(60);
+  const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
+  const [selectedFocusMode, setSelectedFocusMode] = useState<FocusMode | null>(
+    null,
+  );
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+
+  const now = planner.now;
+  const todayParts = toWibParts(now);
+  const tomorrowUtc = wibDateToUtc(
+    todayParts.year,
+    todayParts.month,
+    todayParts.day + 1,
+  );
+
+  const allTasks = useMemo(
+    () =>
+      [...planner.snapshot.tasks].sort(
+        (a, b) => a.deadlineAt.getTime() - b.deadlineAt.getTime(),
+      ),
+    [planner.snapshot.tasks],
+  );
+
+  const courses = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          allTasks
+            .map((t) => t.course?.trim())
+            .filter((c): c is string => Boolean(c && c.length > 0)),
+        ),
+      ).sort(),
+    [allTasks],
+  );
+
+  const activeCourse =
+    selectedCourse && courses.includes(selectedCourse) ? selectedCourse : null;
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 ||
+    activeCourse !== null ||
+    selectedFocusMode !== null;
+
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allTasks.filter((t) => {
+      if (activeCourse && t.course?.trim() !== activeCourse) return false;
+      if (selectedFocusMode && t.focusMode !== selectedFocusMode) return false;
+      if (q.length > 0) {
+        const hay = `${t.title} ${t.course ?? ''} ${t.notes ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [activeCourse, allTasks, searchQuery, selectedFocusMode]);
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelectedCourse(null);
+    setSelectedFocusMode(null);
+  };
+
+  let remainingMinutes = 0;
+  let completedTotal = 0;
+  for (const t of allTasks) {
+    if (t.remainingMinutes === 0) completedTotal++;
+    else remainingMinutes += t.remainingMinutes;
+  }
+
+  const groups: Record<GroupKey, Task[]> = {
+    overdue: [],
+    today: [],
+    upcoming: [],
+    completed: [],
+  };
+  for (const t of filteredTasks) {
+    if (t.remainingMinutes === 0) groups.completed.push(t);
+    else if (t.deadlineAt.getTime() <= now.getTime()) groups.overdue.push(t);
+    else if (t.deadlineAt.getTime() < tomorrowUtc.getTime()) groups.today.push(t);
+    else groups.upcoming.push(t);
+  }
+
+  const locked = planner.isPending || planner.isOfflineSnapshot;
+  const startedTaskIds = useMemo(
+    () =>
+      new Set(
+        planner.snapshot.sessions
+          .filter((s) => s.status === 'completed')
+          .map((s) => s.taskId),
+      ),
+    [planner.snapshot.sessions],
+  );
+
+  return (
+    <>
+      <PageContent
+        wide
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await planner.fetchSnapshot();
+              setRefreshing(false);
+              showToast({ message: 'Daftar tugas diperbarui', tone: 'success' });
+            }}
+            tintColor={colors.primary}
+          />
+        }
+        actions={
+          <AppButton
+            label="Tambah tugas"
+            icon="plus"
+            disabled={locked}
+            onPress={() => router.push('/task/new')}
+          />
+        }
+      >
+        <OfflineBanner />
+        <PageHeading
+          title="Daftar tugas"
+          subtitle={
+            planner.isPending && allTasks.length === 0
+              ? 'Menyiapkan daftar untuk akun Anda.'
+              : `${allTasks.length - completedTotal} aktif · ${completedTotal} selesai · ${remainingMinutes} menit tersisa`
+          }
+          trailing={
+            allTasks.length > 0 ? (
+              <Pressable
+                onPress={() => setFiltersExpanded((v) => !v)}
+                accessibilityLabel="Cari dan filter tugas"
+                style={{
+                  padding: 10,
+                  borderRadius: 12,
+                  backgroundColor: hasActiveFilter
+                    ? colors.primarySoft
+                    : colors.surfaceMuted,
+                }}
+              >
+                <DesignIcon
+                  name={filtersExpanded || hasActiveFilter ? 'filter' : 'search'}
+                  size={20}
+                  color={hasActiveFilter ? colors.primary : colors.inkSecondary}
+                />
+              </Pressable>
+            ) : undefined
+          }
+        />
+
+        <ErrorNotice message={planner.error} />
+
+        {allTasks.length > 0 ? (
+          <KpiStrip
+            items={[
+              {
+                label: 'Tugas aktif',
+                value: String(allTasks.length - completedTotal),
+                hint:
+                  groups.overdue.length > 0
+                    ? `${groups.overdue.length} terlambat`
+                    : 'Terkendali',
+                tone: groups.overdue.length > 0 ? 'danger' : 'neutral',
+                icon: 'tasks',
+              },
+              {
+                label: 'Sisa estimasi',
+                value: `${Math.floor(remainingMinutes / 60)}j ${remainingMinutes % 60}m`,
+                hint: `${remainingMinutes} menit`,
+                tone: remainingMinutes > 600 ? 'warning' : 'neutral',
+                icon: 'clock',
+              },
+              {
+                label: 'Tuntas',
+                value: String(completedTotal),
+                hint: `dari ${allTasks.length} tugas`,
+                tone: completedTotal > 0 ? 'success' : 'neutral',
+                icon: 'checkCircle',
+              },
+            ]}
+          />
+        ) : null}
+
+        {allTasks.length > 0 && (filtersExpanded || hasActiveFilter) ? (
+          <PaperCard>
+            <AppTextField
+              label="Cari tugas"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Cari judul, mata kuliah, atau catatan…"
+              trailing={
+                searchQuery.length > 0 ? (
+                  <Pressable onPress={() => setSearchQuery('')}>
+                    <DesignIcon name="x" size={16} color={colors.inkMuted} />
+                  </Pressable>
+                ) : (
+                  <DesignIcon name="search" size={16} color={colors.inkMuted} />
+                )
+              }
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {courses.length > 1
+                ? courses.map((courseName) => (
+                    <SelectChip
+                      key={courseName}
+                      label={courseName}
+                      selected={activeCourse === courseName}
+                      onPress={() =>
+                        setSelectedCourse((prev) =>
+                          prev === courseName ? null : courseName,
+                        )
+                      }
+                    />
+                  ))
+                : null}
+              <SelectChip
+                label="Fokus mendalam"
+                selected={selectedFocusMode === 'deep'}
+                onPress={() =>
+                  setSelectedFocusMode((prev) => (prev === 'deep' ? null : 'deep'))
+                }
+              />
+              <SelectChip
+                label="Cicilan ringan"
+                selected={selectedFocusMode === 'light'}
+                onPress={() =>
+                  setSelectedFocusMode((prev) =>
+                    prev === 'light' ? null : 'light',
+                  )
+                }
+              />
+            </View>
+            {hasActiveFilter ? (
+              <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
+                <AppTextButton
+                  label={`Reset filter (${filteredTasks.length}/${allTasks.length})`}
+                  onPress={clearFilters}
+                />
+              </View>
+            ) : null}
+          </PaperCard>
+        ) : null}
+
+        {allTasks.length === 0 && planner.isPending ? (
+          <ListCardSkeleton rows={4} />
+        ) : allTasks.length === 0 && !planner.isPending ? (
+          <EmptyState
+            title="Belum ada tugas"
+            message="Tambahkan tugas pertama untuk mulai merencanakan tenggat dan waktu belajarmu."
+          />
+        ) : filteredTasks.length === 0 && !planner.isPending ? (
+          <EmptyState
+            title="Tidak ada tugas yang cocok"
+            message="Coba ubah kata kunci pencarian atau matikan filter yang aktif."
+            action={
+              <AppTextButton
+                label="Tampilkan semua tugas"
+                onPress={clearFilters}
+              />
+            }
+          />
+        ) : (
+          (['overdue', 'today', 'upcoming', 'completed'] as GroupKey[]).map(
+            (key) => {
+              const items = groups[key];
+              if (items.length === 0) return null;
+              const meta = GROUP_META[key];
+              return (
+                <View key={key} style={{ marginBottom: AppLayout.space16 }}>
+                  <View style={{ marginBottom: AppLayout.space8 }}>
+                    <StatusBadge
+                      label={`${meta.label} (${items.length})`}
+                      tone={meta.tone}
+                    />
+                  </View>
+                  {items.map((task) => {
+                    const completed = task.remainingMinutes === 0;
+                    const started = startedTaskIds.has(task.id);
+                    const contextHints = [
+                      task.notes ? 'Ada catatan' : null,
+                      task.referenceUrl ? 'Ada tautan' : null,
+                    ].filter((x): x is string => x !== null);
+                    return (
+                      <PaperCard key={task.id}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                          }}
+                        >
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityState={{
+                              checked: completed,
+                              disabled: locked || completed,
+                            }}
+                            accessibilityLabel={
+                              completed
+                                ? `${task.title} sudah selesai`
+                                : `Tandai ${task.title} selesai`
+                            }
+                            disabled={locked || completed}
+                            onPress={() =>
+                              void planner.saveTask({
+                                id: task.id,
+                                title: task.title,
+                                course: task.course,
+                                deadline: task.deadlineAt,
+                                remaining: 0,
+                                expectedRevision: planner.getLatestRevision(),
+                              })
+                            }
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: 6,
+                              borderWidth: 1.5,
+                              borderColor: completed
+                                ? colors.successInk
+                                : locked
+                                  ? colors.inkMuted
+                                  : colors.outline,
+                              backgroundColor: completed
+                                ? colors.successInk
+                                : 'transparent',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              marginRight: 12,
+                              marginTop: 2,
+                            }}
+                          >
+                            {completed ? (
+                              <DesignIcon
+                                name="check"
+                                size={14}
+                                color={colors.successBg}
+                              />
+                            ) : null}
+                          </Pressable>
+
+                          <Pressable
+                            style={{ flex: 1 }}
+                            onPress={() => router.push(`/task/${task.id}`)}
+                          >
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'flex-start',
+                              }}
+                            >
+                              <View style={{ flex: 1, marginRight: 8 }}>
+                                <Text
+                                  style={[
+                                    uiTextStyles.titleMedium,
+                                    { color: colors.ink },
+                                  ]}
+                                >
+                                  {task.title}
+                                </Text>
+                                {task.course ? (
+                                  <Text
+                                    style={[
+                                      uiTextStyles.bodySmall,
+                                      {
+                                        color: colors.inkSecondary,
+                                        marginTop: 2,
+                                      },
+                                    ]}
+                                  >
+                                    {task.course}
+                                  </Text>
+                                ) : null}
+                                <Text
+                                  style={[
+                                    uiTextStyles.bodySmall,
+                                    {
+                                      color:
+                                        key === 'overdue'
+                                          ? colors.dangerInk
+                                          : colors.inkMuted,
+                                      marginTop: 6,
+                                    },
+                                  ]}
+                                >
+                                  Tenggat: {dateTimeLabel(task.deadlineAt)}
+                                </Text>
+                                {contextHints.length > 0 ? (
+                                  <Text
+                                    style={[
+                                      uiTextStyles.bodySmall,
+                                      {
+                                        color: colors.infoInk,
+                                        fontWeight: '600',
+                                        marginTop: 4,
+                                      },
+                                    ]}
+                                  >
+                                    {contextHints.join(' · ')}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <StatusBadge
+                                label={
+                                  completed
+                                    ? 'Selesai'
+                                    : `${task.remainingMinutes} mnt`
+                                }
+                                tone={completed ? 'success' : 'info'}
+                              />
+                            </View>
+
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                flexWrap: 'wrap',
+                                gap: 6,
+                                marginTop: 8,
+                              }}
+                            >
+                              <StatusBadge
+                                label={
+                                  completed
+                                    ? 'Selesai'
+                                    : started
+                                      ? 'Dalam proses'
+                                      : 'Belum mulai'
+                                }
+                                tone={
+                                  completed
+                                    ? 'success'
+                                    : started
+                                      ? 'info'
+                                      : 'neutral'
+                                }
+                                icon={
+                                  completed
+                                    ? 'checkCircle'
+                                    : started
+                                      ? 'clock'
+                                      : 'calendar'
+                                }
+                              />
+                              {task.focusMode !== 'standard' ? (
+                                <StatusBadge
+                                  label={FOCUS_MODE_META[task.focusMode].label}
+                                  tone="neutral"
+                                />
+                              ) : null}
+                              {task.subtasks.length > 0 ? (
+                                <StatusBadge
+                                  label={`Subtugas: ${subtaskProgressLabel(task)}`}
+                                  tone="info"
+                                  icon="checkCircle"
+                                />
+                              ) : null}
+                            </View>
+                          </Pressable>
+                        </View>
+
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'flex-end',
+                            flexWrap: 'wrap',
+                            marginTop: AppLayout.space12,
+                            gap: 6,
+                          }}
+                        >
+                          <ActionChip
+                            icon="copy"
+                            label="+7 hari"
+                            disabled={locked}
+                            color={colors.inkSecondary}
+                            onPress={async () => {
+                              const ok = await planner.duplicateTask(task, 7);
+                              if (ok) {
+                                showToast({
+                                  message: `"${task.title}" diduplikasi (+7 hari)`,
+                                  tone: 'success',
+                                });
+                              }
+                            }}
+                          />
+                          <ActionChip
+                            icon="edit"
+                            label="Ubah cepat"
+                            disabled={locked}
+                            color={colors.primary}
+                            onPress={() => {
+                              setQuickEditTask(task);
+                              setQuickMinutes(task.remainingMinutes);
+                            }}
+                          />
+                          <ActionChip
+                            icon="trash"
+                            label="Hapus"
+                            disabled={locked}
+                            color={colors.dangerInk}
+                            onPress={() => setDeleteTarget(task)}
+                          />
+                        </View>
+                      </PaperCard>
+                    );
+                  })}
+                </View>
+              );
+            },
+          )
+        )}
+      </PageContent>
+
+      <BottomSheet
+        visible={quickEditTask !== null}
+        title={quickEditTask?.title ?? 'Ubah cepat tugas'}
+        subtitle={
+          quickEditTask?.course
+            ? `${quickEditTask.course} · atur sisa menit`
+            : 'Sesuaikan perkiraan sisa menit pengerjaan'
+        }
+        onClose={() => setQuickEditTask(null)}
+      >
+        <View style={{ gap: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: 14,
+              padding: 12,
+            }}
+          >
+            <AppButton
+              label="-15m"
+              secondary
+              compact
+              onPress={() => setQuickMinutes((m) => Math.max(0, m - 15))}
+            />
+            <Text
+              style={[
+                uiTextStyles.headlineSmall,
+                { color: colors.ink, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {quickMinutes} menit
+            </Text>
+            <AppButton
+              label="+15m"
+              secondary
+              compact
+              onPress={() => setQuickMinutes((m) => m + 15)}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[30, 60, 90, 120, 180].map((preset) => (
+              <SelectChip
+                key={preset}
+                label={`${preset} mnt`}
+                selected={quickMinutes === preset}
+                onPress={() => setQuickMinutes(preset)}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Detail penuh"
+                secondary
+                onPress={() => {
+                  const t = quickEditTask;
+                  setQuickEditTask(null);
+                  if (t) router.push(`/task/${t.id}`);
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label="Simpan"
+                icon="check"
+                disabled={locked}
+                onPress={async () => {
+                  const t = quickEditTask;
+                  setQuickEditTask(null);
+                  if (!t) return;
+                  const ok = await planner.saveTask({
+                    id: t.id,
+                    title: t.title,
+                    course: t.course,
+                    deadline: t.deadlineAt,
+                    remaining: quickMinutes,
+                    expectedRevision: planner.getLatestRevision(),
+                  });
+                  if (ok) {
+                    showToast({
+                      message: `Sisa menit "${t.title}" diubah ke ${quickMinutes} mnt`,
+                      tone: 'success',
+                    });
+                  }
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      </BottomSheet>
+
+      <ConfirmModal
+        visible={deleteTarget !== null}
+        title="Hapus tugas?"
+        message={
+          deleteTarget
+            ? `Tugas "${deleteTarget.title}" dan seluruh sesi belajar terkait akan dihapus.`
+            : ''
+        }
+        confirmLabel="Hapus tugas"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          if (!target) return;
+          const ok = await planner.deleteTask(target.id, {
+            confirmed: true,
+            expectedRevision: planner.snapshot.revision,
+          });
+          if (ok) {
+            showToast({
+              message: `"${target.title}" dihapus`,
+              tone: 'info',
+              actionLabel: 'Urungkan',
+              onAction: () => {
+                void planner.saveTask({
+                  title: target.title,
+                  course: target.course,
+                  deadline: target.deadlineAt,
+                  remaining: target.remainingMinutes,
+                  notes: target.notes,
+                  referenceUrl: target.referenceUrl,
+                  focusMode: target.focusMode,
+                  expectedRevision: planner.getLatestRevision(),
+                });
+              },
+            });
+          }
+        }}
+      />
+    </>
+  );
+}
+
+function ActionChip({
+  icon,
+  label,
+  disabled,
+  color,
+  onPress,
+}: {
+  icon: 'copy' | 'edit' | 'trash';
+  label: string;
+  disabled: boolean;
+  color: string;
+  onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const fg = disabled ? colors.inkMuted : color;
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+      }}
+    >
+      <DesignIcon name={icon} size={15} color={fg} />
+      <Text
+        style={[
+          uiTextStyles.bodySmall,
+          { color: fg, fontWeight: '700', marginLeft: 5 },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

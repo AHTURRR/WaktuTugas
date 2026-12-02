@@ -173,6 +173,9 @@ class PlannerApi {
     required DateTime deadlineAt,
     required int remainingMinutes,
     required int expectedRevision,
+    FocusMode focusMode = FocusMode.standard,
+    String? notes,
+    String? referenceUrl,
   }) async {
     try {
       final res = await _client
@@ -185,6 +188,9 @@ class PlannerApi {
               'p_deadline_at': deadlineAt.toUtc().toIso8601String(),
               'p_remaining_minutes': remainingMinutes,
               'p_expected_revision': expectedRevision,
+              'p_focus_mode': focusMode.name,
+              'p_notes': notes,
+              'p_reference_url': referenceUrl,
             },
           )
           .timeout(const Duration(seconds: 15));
@@ -205,6 +211,52 @@ class PlannerApi {
             params: {
               'p_task_id': taskId,
               'p_confirm_delete': true,
+              'p_expected_revision': expectedRevision,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      return _parseRevision(res);
+    } catch (e) {
+      _handleError(e);
+    }
+  }
+
+  Future<int> saveSubtask({
+    String? subtaskId,
+    required String taskId,
+    required String title,
+    required bool isCompleted,
+    required int expectedRevision,
+  }) async {
+    try {
+      final res = await _client
+          .rpc(
+            'save_subtask',
+            params: {
+              'p_subtask_id': subtaskId,
+              'p_task_id': taskId,
+              'p_title': title,
+              'p_is_completed': isCompleted,
+              'p_expected_revision': expectedRevision,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      return _parseRevision(res);
+    } catch (e) {
+      _handleError(e);
+    }
+  }
+
+  Future<int> deleteSubtask({
+    required String subtaskId,
+    required int expectedRevision,
+  }) async {
+    try {
+      final res = await _client
+          .rpc(
+            'delete_subtask',
+            params: {
+              'p_subtask_id': subtaskId,
               'p_expected_revision': expectedRevision,
             },
           )
@@ -314,6 +366,8 @@ class PlannerApi {
     required SessionStatus status,
     int? remainingAfter,
     required int expectedRevision,
+    String? handoffNote,
+    int? measuredFocusMinutes,
   }) async {
     try {
       final res = await _client
@@ -324,6 +378,8 @@ class PlannerApi {
               'p_status': status.name,
               'p_remaining_after': remainingAfter,
               'p_expected_revision': expectedRevision,
+              'p_handoff_note': handoffNote,
+              'p_measured_focus_minutes': measuredFocusMinutes,
             },
           )
           .timeout(const Duration(seconds: 15));

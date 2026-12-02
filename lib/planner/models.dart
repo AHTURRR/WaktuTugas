@@ -71,35 +71,135 @@ List<T> jsonList<T>(Json json, String key, T Function(Json) parse) {
   }).toList();
 }
 
+class Subtask {
+  final String id;
+  final String taskId;
+  final String title;
+  final bool isCompleted;
+  Subtask({
+    required this.id,
+    required this.taskId,
+    required String title,
+    this.isCompleted = false,
+  }) : title = title.trim() {
+    require(
+      id.isNotEmpty &&
+          taskId.isNotEmpty &&
+          this.title.isNotEmpty &&
+          this.title.length <= 120,
+      'Nama subtugas wajib diisi, maksimal 120 karakter.',
+    );
+  }
+  factory Subtask.fromJson(Json j) {
+    require(j['is_completed'] is bool, 'is_completed harus boolean.');
+    return Subtask(
+      id: textField(j, 'id'),
+      taskId: textField(j, 'task_id'),
+      title: textField(j, 'title'),
+      isCompleted: j['is_completed'] as bool,
+    );
+  }
+  Json toJson() => {
+    'id': id,
+    'task_id': taskId,
+    'title': title,
+    'is_completed': isCompleted,
+  };
+  Subtask copyWith({String? title, bool? isCompleted}) => Subtask(
+    id: id,
+    taskId: taskId,
+    title: title ?? this.title,
+    isCompleted: isCompleted ?? this.isCompleted,
+  );
+}
+
+enum FocusMode {
+  standard('Standar', 1),
+  deep('Fokus mendalam (≥ 45 mnt)', 45),
+  light('Cicilan ringan (15–30 mnt)', 1);
+
+  final String label;
+  final int minSlotMinutes;
+  const FocusMode(this.label, this.minSlotMinutes);
+}
+
 class Task {
   final String id, title;
   final String? course;
   final DateTime deadlineAt, createdAt;
   final int remainingMinutes;
+  final List<Subtask> subtasks;
+  final FocusMode focusMode;
+  final String? notes;
+  final String? referenceUrl;
   Task({
     required this.id,
     required String title,
-    this.course,
+    String? course,
     required DateTime deadlineAt,
     required this.remainingMinutes,
     required DateTime createdAt,
+    List<Subtask> subtasks = const <Subtask>[],
+    this.focusMode = FocusMode.standard,
+    String? notes,
+    String? referenceUrl,
   }) : title = title.trim(),
+       course = course == null || course.trim().isEmpty ? null : course.trim(),
        deadlineAt = deadlineAt.toUtc(),
-       createdAt = createdAt.toUtc() {
+       createdAt = createdAt.toUtc(),
+       subtasks = List.unmodifiable(subtasks),
+       notes = notes == null || notes.trim().isEmpty ? null : notes.trim(),
+       referenceUrl = referenceUrl == null || referenceUrl.trim().isEmpty
+           ? null
+           : referenceUrl.trim() {
     require(
       id.isNotEmpty && this.title.isNotEmpty && this.title.length <= 120,
       'Nama tugas wajib diisi, maksimal 120 karakter.',
     );
     require(
-      course == null || course!.length <= 100,
+      this.course == null || this.course!.length <= 100,
       'Mata kuliah maksimal 100 karakter.',
     );
+    require(
+      this.notes == null || this.notes!.length <= 1000,
+      'Catatan tugas maksimal 1000 karakter.',
+    );
+    require(
+      this.referenceUrl == null ||
+          (this.referenceUrl!.length <= 500 &&
+              RegExp(
+                r'^https?://',
+                caseSensitive: false,
+              ).hasMatch(this.referenceUrl!)),
+      'Tautan referensi harus diawali http:// atau https:// (maks 500 karakter).',
+    );
     require(remainingMinutes >= 0, 'Sisa menit tidak boleh negatif.');
+    require(
+      this.subtasks.every((s) => s.taskId == id),
+      'Subtugas harus merujuk ke tugas induk yang sama.',
+    );
+    final subtaskIds = this.subtasks.map((s) => s.id).toList();
+    require(
+      subtaskIds.toSet().length == subtaskIds.length,
+      'ID subtugas duplikat.',
+    );
   }
+  int get completedSubtasksCount =>
+      subtasks.where((s) => s.isCompleted).length;
+  String get subtaskProgressLabel =>
+      '$completedSubtasksCount dari ${subtasks.length} selesai';
   factory Task.fromJson(Json j) {
     require(
       j['course'] == null || j['course'] is String,
       'Mata kuliah harus teks.',
+    );
+    require(
+      j['notes'] == null || j['notes'] is String,
+      'Catatan tugas harus teks.',
+    );
+    require(
+      j['reference_url'] == null || j['reference_url'] is String,
+      'Tautan referensi harus teks.',
     );
     return Task(
       id: textField(j, 'id'),
@@ -108,6 +208,14 @@ class Task {
       deadlineAt: instant(j, 'deadline_at'),
       remainingMinutes: intField(j, 'remaining_minutes'),
       createdAt: instant(j, 'created_at'),
+      subtasks: j['subtasks'] == null
+          ? const <Subtask>[]
+          : jsonList(j, 'subtasks', Subtask.fromJson),
+      focusMode: j['focus_mode'] == null
+          ? FocusMode.standard
+          : parseEnum(FocusMode.values, textField(j, 'focus_mode'), (v) => v.name),
+      notes: j['notes'] as String?,
+      referenceUrl: j['reference_url'] as String?,
     );
   }
   Json toJson() => {
@@ -117,6 +225,10 @@ class Task {
     'deadline_at': deadlineAt.toIso8601String(),
     'remaining_minutes': remainingMinutes,
     'created_at': createdAt.toIso8601String(),
+    'subtasks': subtasks.map((s) => s.toJson()).toList(),
+    if (focusMode != FocusMode.standard) 'focus_mode': focusMode.name,
+    if (notes != null) 'notes': notes,
+    if (referenceUrl != null) 'reference_url': referenceUrl,
   };
   Task withRemaining(int minutes) => Task(
     id: id,
@@ -125,6 +237,34 @@ class Task {
     deadlineAt: deadlineAt,
     remainingMinutes: minutes,
     createdAt: createdAt,
+    subtasks: subtasks,
+    focusMode: focusMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
+  );
+  Task withSubtasks(List<Subtask> nextSubtasks) => Task(
+    id: id,
+    title: title,
+    course: course,
+    deadlineAt: deadlineAt,
+    remainingMinutes: remainingMinutes,
+    createdAt: createdAt,
+    subtasks: nextSubtasks,
+    focusMode: focusMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
+  );
+  Task withFocusMode(FocusMode nextMode) => Task(
+    id: id,
+    title: title,
+    course: course,
+    deadlineAt: deadlineAt,
+    remainingMinutes: remainingMinutes,
+    createdAt: createdAt,
+    subtasks: subtasks,
+    focusMode: nextMode,
+    notes: notes,
+    referenceUrl: referenceUrl,
   );
 }
 
@@ -270,6 +410,8 @@ class PlannerSession extends ProposedSession {
   final SessionStatus status;
   final int? remainingAfter;
   final DateTime? closedAt;
+  final String? handoffNote;
+  final int? measuredFocusMinutes;
   PlannerSession({
     required this.id,
     required super.taskId,
@@ -278,7 +420,12 @@ class PlannerSession extends ProposedSession {
     required this.status,
     this.remainingAfter,
     DateTime? closedAt,
-  }) : closedAt = closedAt?.toUtc() {
+    String? handoffNote,
+    this.measuredFocusMinutes,
+  }) : closedAt = closedAt?.toUtc(),
+       handoffNote = handoffNote == null || handoffNote.trim().isEmpty
+           ? null
+           : handoffNote.trim() {
     require(id.isNotEmpty, 'ID sesi wajib diisi.');
     require(
       status == SessionStatus.completed
@@ -292,11 +439,27 @@ class PlannerSession extends ProposedSession {
           : closedAt == null,
       'Waktu penutupan tidak sesuai status.',
     );
+    require(
+      this.handoffNote == null || this.handoffNote!.length <= 500,
+      'Catatan lanjut sesi maksimal 500 karakter.',
+    );
+    require(
+      measuredFocusMinutes == null || measuredFocusMinutes! >= 0,
+      'Durasi fokus terukur tidak boleh negatif.',
+    );
   }
   factory PlannerSession.fromJson(Json j) {
     require(
       j['remaining_after'] == null || j['remaining_after'] is int,
       'Sisa aktual harus bilangan bulat.',
+    );
+    require(
+      j['handoff_note'] == null || j['handoff_note'] is String,
+      'Catatan lanjut sesi harus teks.',
+    );
+    require(
+      j['measured_focus_minutes'] == null || j['measured_focus_minutes'] is int,
+      'Durasi fokus terukur harus bilangan bulat.',
     );
     return PlannerSession(
       id: textField(j, 'id'),
@@ -310,6 +473,8 @@ class PlannerSession extends ProposedSession {
       ),
       remainingAfter: j['remaining_after'] as int?,
       closedAt: j['closed_at'] == null ? null : instant(j, 'closed_at'),
+      handoffNote: j['handoff_note'] as String?,
+      measuredFocusMinutes: j['measured_focus_minutes'] as int?,
     );
   }
   @override
@@ -319,6 +484,9 @@ class PlannerSession extends ProposedSession {
     'status': status.name,
     'remaining_after': remainingAfter,
     'closed_at': closedAt?.toIso8601String(),
+    if (handoffNote != null) 'handoff_note': handoffNote,
+    if (measuredFocusMinutes != null)
+      'measured_focus_minutes': measuredFocusMinutes,
   };
 }
 

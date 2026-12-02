@@ -141,7 +141,7 @@ void main() {
           (t.widget<DecoratedBox>(outline.first).decoration as BoxDecoration)
                   .border
               as Border;
-      expect(border.top, const BorderSide(color: Color(0xFF285847), width: 2));
+      expect(border.top, const BorderSide(color: Color(0xFF315CFD), width: 2));
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
       final route = ModalRoute.of(t.element(find.byType(AlertDialog)))!;

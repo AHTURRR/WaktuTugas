@@ -1,8 +1,16 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
+import '../../planner/models.dart';
+import '../../planner/schedule.dart';
 import '../../state/planner_controller.dart';
 import '../shared.dart';
+import 'schedule_visualizer_card.dart';
+import 'suggest_time_screen.dart';
+import 'weekly_summary_card.dart';
 
 class ScheduleScreen extends StatelessWidget {
   final PlannerController planner;
@@ -12,6 +20,93 @@ class ScheduleScreen extends StatelessWidget {
     required this.planner,
     this.missingPreview = false,
   });
+
+  Future<void> _exportIcs(BuildContext context) async {
+    final result = planner.exportConfirmedScheduleToIcs();
+    if (result.exportedCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Belum ada sesi mendatang yang terkonfirmasi untuk diekspor.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Uri? savedUri;
+    try {
+      savedUri = await FilePicker.saveFile(
+        dialogTitle: 'Ekspor jadwal belajar (.ics)',
+        fileName: 'waktutugas-jadwal.ics',
+        bytes: utf8.encode(result.content),
+      );
+    } on Exception {
+      savedUri = null;
+    } catch (_) {
+      savedUri = null;
+    }
+
+    if (!context.mounted) return;
+    if (savedUri != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${result.exportedCount} sesi belajar berhasil diekspor ke file .ics.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    await showAppDialog<void>(
+      context,
+      (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text('Ekspor .ics (${result.exportedCount} sesi)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Salin isi kalender iCalendar (.ics) berikut atau simpan sebagai file .ics lalu impor ke Google Calendar / kalender perangkat.',
+            ),
+            const SizedBox(height: AppLayout.space12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.of(dialogContext).surfaceMuted,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                result.content,
+                maxLines: 10,
+                style: AppTypography.time.copyWith(fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+          AppButton(
+            label: 'Salin isi .ics',
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: result.content));
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Isi file .ics disalin.')),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +202,148 @@ class ScheduleScreen extends StatelessWidget {
                 color: colors.warningBg,
                 icon: 'imgAlertCircle',
               ),
+            Builder(
+              builder: (context) {
+                if (!planner.needsReschedule) return const SizedBox.shrink();
+                final missedSessions = sessions
+                    .where((s) => s.status == SessionStatus.missed)
+                    .toList();
+                if (missedSessions.isEmpty) return const SizedBox.shrink();
+                final latestMissed = missedSessions.last;
+                final task = planner.taskById(latestMissed.taskId);
+                if (task == null || task.remainingMinutes <= 0) {
+                  return const SizedBox.shrink();
+                }
+                final locked = planner.isPending || planner.isOfflineSnapshot;
+                final missedMinutes = latestMissed.endsAt
+                    .difference(latestMissed.startsAt)
+                    .inMinutes;
+                return PaperCard(
+                  key: const Key('missed-recovery-card'),
+                  color: colors.infoBg,
+                  padding: const EdgeInsets.all(AppLayout.space16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionHeader(
+                        title: 'Pulihkan rencana sesi terlewat',
+                        subtitle:
+                            'Sesi ${task.title} ($missedMinutes mnt) terlewat. Pilih cara memulihkan sisa ${task.remainingMinutes} menit sebelum tenggat.',
+                      ),
+                      const SizedBox(height: AppLayout.space12),
+                      Wrap(
+                        spacing: AppLayout.space8,
+                        runSpacing: AppLayout.space8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: locked || planner.hasStartedPlanned
+                                ? null
+                                : () async {
+                                    final ok = await planner.generatePreview();
+                                    if (ok && context.mounted) {
+                                      context.push('/schedule/preview');
+                                    }
+                                  },
+                            icon: const DesignIcon('imgCalendar', size: 16),
+                            label: const Text('Sebar ke slot tersisa'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: locked
+                                ? null
+                                : () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => SuggestTimeScreen(
+                                          planner: planner,
+                                          task: task,
+                                          unallocatedMinutes: missedMinutes,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                            icon: const DesignIcon('imgClock', size: 16),
+                            label: const Text('Cari slot pengganti'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             ErrorNotice(planner.error),
+            PaperCard(
+              key: const Key('smart-pacing-card'),
+              padding: const EdgeInsets.all(AppLayout.space16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(
+                    title: 'Jeda istirahat sehat',
+                    subtitle:
+                        'Pecah sesi panjang dengan jeda rehat otomatis saat menghitung pratinjau.',
+                  ),
+                  Wrap(
+                    spacing: AppLayout.space8,
+                    runSpacing: AppLayout.space8,
+                    children: [
+                      ChoiceChip(
+                        key: const Key('pacing-none'),
+                        label: const Text('Tanpa jeda otomatis'),
+                        selected: planner.pacingConfig == null,
+                        onSelected: planner.isPending
+                            ? null
+                            : (_) => planner.setPacingConfig(null),
+                      ),
+                      ChoiceChip(
+                        key: const Key('pacing-60-10'),
+                        label: const Text('60 mnt + 10 mnt rehat'),
+                        selected:
+                            planner.pacingConfig == PacingConfig.balanced60_10,
+                        onSelected: planner.isPending
+                            ? null
+                            : (_) => planner.setPacingConfig(
+                                PacingConfig.balanced60_10,
+                              ),
+                      ),
+                      ChoiceChip(
+                        key: const Key('pacing-90-15'),
+                        label: const Text('90 mnt + 15 mnt rehat'),
+                        selected:
+                            planner.pacingConfig == PacingConfig.deep90_15,
+                        onSelected: planner.isPending
+                            ? null
+                            : (_) => planner.setPacingConfig(
+                                PacingConfig.deep90_15,
+                              ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Wrap(
+              spacing: AppLayout.space8,
+              runSpacing: AppLayout.space8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('export-ics-btn'),
+                  onPressed: () => _exportIcs(context),
+                  icon: const DesignIcon('imgCalendar', size: 16),
+                  label: const Text('Ekspor jadwal (.ics)'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('open-insights-btn'),
+                  onPressed: () => context.push('/insights'),
+                  icon: const Icon(Icons.insights_outlined, size: 18),
+                  label: const Text('Wawasan belajar'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppLayout.space12),
+            ScheduleVisualizerCard(planner: planner),
+            WeeklySummaryCard(planner: planner),
             if (sessions.isEmpty)
               const EmptyState(
                 title: 'Belum ada jadwal terkonfirmasi',
