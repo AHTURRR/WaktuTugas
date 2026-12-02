@@ -12,11 +12,14 @@ import {
   ErrorNotice,
   FocusPanel,
   PageContent,
+  PageHeading,
   PaperCard,
+  ResponsiveColumns,
   SectionHeader,
   SelectChip,
   StatusBadge,
   uiTextStyles,
+  useIsDesktopWeb,
 } from '../../src/components/ui';
 import { Activity, TimeWindow, windowLabel } from '../../src/planner/models';
 import { expandWindows } from '../../src/planner/schedule';
@@ -42,6 +45,7 @@ export default function TimeScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
+  const isDesktop = useIsDesktopWeb();
 
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
@@ -207,186 +211,203 @@ export default function TimeScreen() {
 
   return (
     <>
-      <PageContent>
+      <PageContent wide>
         <OfflineBanner />
+        {isDesktop ? (
+          <PageHeading
+            title="Waktu & kapasitas"
+            subtitle="Atur jam belajar mingguan, kegiatan pengurang, dan hari istirahat."
+          />
+        ) : null}
 
-        <FocusPanel
-          eyebrow="KAPASITAS BERSIH / 14 HARI"
-          icon="clock"
-          title={formatMinutesDuration(totalMinutes)}
-          description="Waktu belajar bersih setelah dikurangi jadwal kuliah, kegiatan tetap, penutupan, dan sesi selesai."
-          footer={
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Tambah waktu"
-                  icon="plus"
-                  highlighted
-                  compact
-                  disabled={locked}
-                  onPress={() => openForm({ activity: false })}
+        <ResponsiveColumns
+          primary={
+            <>
+              <FocusPanel
+                eyebrow="KAPASITAS BERSIH / 14 HARI"
+                icon="clock"
+                title={formatMinutesDuration(totalMinutes)}
+                description="Waktu belajar bersih setelah dikurangi jadwal kuliah, kegiatan tetap, penutupan, dan sesi selesai."
+                footer={
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        label="Tambah waktu"
+                        icon="plus"
+                        highlighted
+                        compact
+                        disabled={locked}
+                        onPress={() => openForm({ activity: false })}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        label="Tambah kegiatan"
+                        icon="calendar"
+                        secondary
+                        compact
+                        disabled={locked}
+                        onPress={() => openForm({ activity: true })}
+                      />
+                    </View>
+                  </View>
+                }
+              />
+
+              <ErrorNotice message={planner.error} />
+
+              <SectionHeader
+                title="Waktu belajar yang diizinkan"
+                subtitle="Pola mingguan dan rentang tambahan per tanggal."
+              />
+              {planner.snapshot.timeWindows.length === 0 ? (
+                <EmptyState
+                  title="Belum ada waktu belajar"
+                  message="Tentukan jam kapan Anda bersedia mengerjakan tugas."
                 />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Tambah kegiatan"
-                  icon="calendar"
-                  secondary
-                  compact
-                  disabled={locked}
-                  onPress={() => openForm({ activity: true })}
+              ) : (
+                <PaperCard>
+                  {planner.snapshot.timeWindows.map((w, idx) =>
+                    renderWindowRow(
+                      w,
+                      false,
+                      idx === planner.snapshot.timeWindows.length - 1,
+                    ),
+                  )}
+                </PaperCard>
+              )}
+
+              <SectionHeader
+                title="Kegiatan & penutupan"
+                subtitle="Kuliah rutin, agenda sekali, dan waktu yang ditutup mengurangi waktu belajar."
+              />
+              {planner.snapshot.activities.length === 0 ? (
+                <EmptyState
+                  title="Belum ada kegiatan pengurang"
+                  message="Tambahkan jadwal kuliah rutin atau penutupan tanggal tertentu bila perlu."
                 />
-              </View>
-            </View>
+              ) : (
+                <PaperCard>
+                  {planner.snapshot.activities.map((a, idx) =>
+                    renderWindowRow(
+                      a,
+                      true,
+                      idx === planner.snapshot.activities.length - 1,
+                    ),
+                  )}
+                </PaperCard>
+              )}
+            </>
+          }
+          secondary={
+            <>
+              <PaperCard>
+                <SectionHeader
+                  title="Aksi cepat waktu"
+                  subtitle="Ambil jeda istirahat, salin jadwal mingguan, atau impor kalender .ics."
+                />
+                <View style={{ gap: 8 }}>
+                  <AppButton
+                    label="Mode Hari Istirahat (1 ketukan)"
+                    icon="moon"
+                    secondary
+                    compact
+                    disabled={locked}
+                    onPress={() => {
+                      setCustomRestDate(tomorrowIso);
+                      setRestModalOpen(true);
+                    }}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        label="Salin pola hari"
+                        icon="copy"
+                        secondary
+                        compact
+                        disabled={locked || weeklyDays.length === 0}
+                        onPress={handleOpenCopyModal}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <AppButton
+                        label="Impor .ics"
+                        icon="upload"
+                        secondary
+                        compact
+                        disabled={locked}
+                        onPress={() => router.push('/time/import')}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </PaperCard>
+
+              <SectionHeader
+                title="Slot bersih 14 hari"
+                subtitle={`${available.length} slot efektif · WIB`}
+              />
+              {available.length === 0 ? (
+                <EmptyState
+                  title="Tidak ada slot bersih"
+                  message="Tambahkan rentang waktu belajar atau longgarkan penutupan agar jadwal dapat disusun."
+                />
+              ) : (
+                <PaperCard>
+                  {(showAllCleanSlots ? available : available.slice(0, 10)).map(
+                    (slot, idx, arr) => (
+                      <View key={`${slot.start.toISOString()}-${idx}`}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            paddingVertical: 6,
+                          }}
+                        >
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text
+                              style={[
+                                uiTextStyles.bodyMedium,
+                                { color: colors.ink, fontWeight: '600' },
+                              ]}
+                            >
+                              {dateLabel(slot.start)}
+                            </Text>
+                            <Text
+                              style={[
+                                uiTextStyles.mono,
+                                { color: colors.inkSecondary, marginTop: 2 },
+                              ]}
+                            >
+                              {clockLabel(slot.start)}–{clockLabel(slot.end)} WIB
+                            </Text>
+                          </View>
+                          <StatusBadge label={`${slot.minutes} mnt`} tone="info" />
+                        </View>
+                        {idx < arr.length - 1 ? <Divider /> : null}
+                      </View>
+                    ),
+                  )}
+                  {available.length > 10 ? (
+                    <View style={{ marginTop: AppLayout.space12 }}>
+                      <AppButton
+                        label={
+                          showAllCleanSlots
+                            ? 'Ringkas daftar (10 slot)'
+                            : `Tampilkan semua (${available.length} slot)`
+                        }
+                        secondary
+                        compact
+                        onPress={() => setShowAllCleanSlots((v) => !v)}
+                      />
+                    </View>
+                  ) : null}
+                </PaperCard>
+              )}
+            </>
           }
         />
-
-        {/* Pintasan Fase 2: Hari Istirahat, Salin Pola Hari, Impor .ics */}
-        <PaperCard>
-          <SectionHeader
-            title="Aksi cepat waktu"
-            subtitle="Ambil jeda istirahat, salin jadwal mingguan, atau impor kalender .ics."
-          />
-          <View style={{ gap: 8 }}>
-            <AppButton
-              label="Mode Hari Istirahat (1 ketukan)"
-              icon="moon"
-              secondary
-              compact
-              disabled={locked}
-              onPress={() => {
-                setCustomRestDate(tomorrowIso);
-                setRestModalOpen(true);
-              }}
-            />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Salin pola hari"
-                  icon="copy"
-                  secondary
-                  compact
-                  disabled={locked || weeklyDays.length === 0}
-                  onPress={handleOpenCopyModal}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Impor .ics"
-                  icon="upload"
-                  secondary
-                  compact
-                  disabled={locked}
-                  onPress={() => router.push('/time/import')}
-                />
-              </View>
-            </View>
-          </View>
-        </PaperCard>
-
-        <ErrorNotice message={planner.error} />
-
-        <SectionHeader
-          title="Waktu belajar yang diizinkan"
-          subtitle="Pola mingguan dan rentang tambahan per tanggal."
-        />
-        {planner.snapshot.timeWindows.length === 0 ? (
-          <EmptyState
-            title="Belum ada waktu belajar"
-            message="Tentukan jam kapan Anda bersedia mengerjakan tugas."
-          />
-        ) : (
-          <PaperCard>
-            {planner.snapshot.timeWindows.map((w, idx) =>
-              renderWindowRow(
-                w,
-                false,
-                idx === planner.snapshot.timeWindows.length - 1,
-              ),
-            )}
-          </PaperCard>
-        )}
-
-        <SectionHeader
-          title="Kegiatan & penutupan"
-          subtitle="Kuliah rutin, agenda sekali, dan waktu yang ditutup mengurangi waktu belajar."
-        />
-        {planner.snapshot.activities.length === 0 ? (
-          <EmptyState
-            title="Belum ada kegiatan pengurang"
-            message="Tambahkan jadwal kuliah rutin atau penutupan tanggal tertentu bila perlu."
-          />
-        ) : (
-          <PaperCard>
-            {planner.snapshot.activities.map((a, idx) =>
-              renderWindowRow(
-                a,
-                true,
-                idx === planner.snapshot.activities.length - 1,
-              ),
-            )}
-          </PaperCard>
-        )}
-
-        <SectionHeader
-          title="Slot bersih 14 hari ke depan"
-          subtitle={`${available.length} slot efektif · ${dateTimeLabel(ceilMinute(planner.now))} – ${dateTimeLabel(horizonEnd(planner.now))}`}
-        />
-        {available.length === 0 ? (
-          <EmptyState
-            title="Tidak ada slot bersih"
-            message="Tambahkan rentang waktu belajar atau longgarkan penutupan agar jadwal dapat disusun."
-          />
-        ) : (
-          <PaperCard>
-            {(showAllCleanSlots ? available : available.slice(0, 12)).map(
-              (slot, idx, arr) => (
-                <View key={`${slot.start.toISOString()}-${idx}`}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      paddingVertical: 6,
-                    }}
-                  >
-                    <View style={{ flex: 1, marginRight: 8 }}>
-                      <Text
-                        style={[uiTextStyles.bodyMedium, { color: colors.ink }]}
-                      >
-                        {dateLabel(slot.start)}
-                      </Text>
-                      <Text
-                        style={[
-                          uiTextStyles.mono,
-                          { color: colors.inkSecondary, marginTop: 2 },
-                        ]}
-                      >
-                        {clockLabel(slot.start)}–{clockLabel(slot.end)} WIB
-                      </Text>
-                    </View>
-                    <StatusBadge label={`${slot.minutes} mnt`} tone="info" />
-                  </View>
-                  {idx < arr.length - 1 ? <Divider /> : null}
-                </View>
-              ),
-            )}
-            {available.length > 12 ? (
-              <View style={{ marginTop: AppLayout.space12 }}>
-                <AppButton
-                  label={
-                    showAllCleanSlots
-                      ? 'Ringkas daftar (12 slot)'
-                      : `Tampilkan semua (${available.length} slot)`
-                  }
-                  secondary
-                  compact
-                  onPress={() => setShowAllCleanSlots((v) => !v)}
-                />
-              </View>
-            ) : null}
-          </PaperCard>
-        )}
       </PageContent>
 
       {/* Modal Mode Hari Istirahat */}

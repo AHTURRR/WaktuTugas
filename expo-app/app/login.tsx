@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View, ViewStyle } from 'react-native';
 import { DesignIcon } from '../src/components/DesignIcon';
 import {
   AppButton,
@@ -11,17 +11,20 @@ import {
   Notice,
   PageContent,
   PaperCard,
+  ResponsiveColumns,
   uiTextStyles,
+  useIsDesktopWeb,
 } from '../src/components/ui';
 import { useAuth } from '../src/state/AuthContext';
 import { useAppTheme } from '../src/theme/ThemeContext';
-import { AppLayout } from '../src/theme/tokens';
+import { AppFonts, AppLayout } from '../src/theme/tokens';
 
 type LoginView = 'login' | 'register' | 'demo' | 'confirmation';
 
 export default function LoginScreen() {
   const auth = useAuth();
-  const { colors } = useAppTheme();
+  const { colors, isDark, setPreference } = useAppTheme();
+  const isDesktop = useIsDesktopWeb();
 
   const [view, setView] = useState<LoginView>(
     auth.isCloudConfigured ? 'login' : 'demo',
@@ -81,39 +84,189 @@ export default function LoginScreen() {
   const isRegister = view === 'register';
   const isConfirmation = view === 'confirmation';
 
-  return (
-    <PageContent>
+  const brandSide = (
+    <View>
       <FocusPanel
-        eyebrow="WAKTUTUGAS / STUDIO FOKUS"
+        useBrandLogo
+        eyebrow="WAKTUTUGAS · WIB"
         icon="calendar"
         title={
           isDemo
-            ? 'Coba ritme\nbelajar Anda.'
+            ? 'Coba ritme belajar Anda.'
             : isRegister
-              ? 'Buka ruang\nuntuk fokus.'
+              ? 'Buka ruang untuk fokus.'
               : isConfirmation
-                ? 'Periksa\nkotak masuk.'
-                : 'Tugas tertata.\nPikiran lega.'
+                ? 'Periksa kotak masuk.'
+                : 'Tugas tertata. Pikiran lega.'
         }
         description={
           isDemo
-            ? 'Jelajahi perencanaan dengan data contoh, tanpa membuat akun.'
+            ? 'Jelajahi penjadwalan 14 hari dengan data contoh langsung tanpa membuat akun.'
             : isRegister
-              ? 'Satu tempat untuk tugas kuliah, waktu luang, dan sesi pengerjaan.'
+              ? 'Satu ruang tenang untuk tugas kuliah, rentang belajar, dan sesi pengerjaan.'
               : isConfirmation
-                ? 'Buka tautan konfirmasi yang kami kirim sebelum masuk.'
-                : 'Atur yang perlu dikerjakan. Temukan waktu yang benar-benar tersedia.'
+                ? 'Buka tautan konfirmasi yang kami kirim ke email sebelum masuk.'
+                : 'Susun sesi belajar otomatis dari slot waktu yang benar-benar tersedia.'
+        }
+        footer={
+          isDesktop ? (
+            <View style={{ gap: 12, marginTop: 4 }}>
+              {[
+                {
+                  icon: 'calendar' as const,
+                  text: 'Mesin jadwal 14 hari deterministik zona waktu WIB',
+                },
+                {
+                  icon: 'clock' as const,
+                  text: 'Timer Pomodoro & Fokus 50-10 tahan tutup aplikasi',
+                },
+                {
+                  icon: 'messageCircle' as const,
+                  text: 'Pengingat WhatsApp & impor/ekspor kalender .ics',
+                },
+              ].map((item) => (
+                <View
+                  key={item.text}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                  <View
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      backgroundColor: `${colors.gradientMid}22`,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <DesignIcon
+                      name={item.icon}
+                      size={15}
+                      color={colors.gradientStart}
+                      filled
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.onPanel, opacity: 0.88, flex: 1 },
+                    ]}
+                  >
+                    {item.text}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : undefined
         }
       />
+    </View>
+  );
+
+  const authCardSide = (
+    <PaperCard style={{ padding: isDesktop ? 24 : 18 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 16,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: colors.surfaceMuted,
+            borderRadius: 12,
+            padding: 3,
+            flex: 1,
+            marginRight: 10,
+          }}
+        >
+          {(
+            [
+              { key: 'login', label: 'Masuk' },
+              { key: 'register', label: 'Daftar' },
+              { key: 'demo', label: 'Demo' },
+            ] as const
+          ).map((tab) => {
+            const active = view === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => changeView(tab.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  {
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 9,
+                    alignItems: 'center',
+                    backgroundColor: active ? colors.surface : 'transparent',
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 13,
+                    fontWeight: active ? '700' : '600',
+                    color: active ? colors.ink : colors.inkMuted,
+                  }}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable
+          onPress={() => setPreference(isDark ? 'light' : 'dark')}
+          accessibilityRole="button"
+          accessibilityLabel="Ubah tema terang atau gelap"
+          style={[
+            {
+              width: 38,
+              height: 38,
+              borderRadius: 11,
+              backgroundColor: colors.surfaceMuted,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+            Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+          ]}
+        >
+          <DesignIcon
+            name={isDark ? 'sun' : 'moon'}
+            size={17}
+            color={colors.ink}
+            filled
+          />
+        </Pressable>
+      </View>
 
       {isDemo ? (
         <>
           <Notice
-            title="Demo lokal · data contoh"
-            message="Perubahan hanya disimpan selama aplikasi terbuka. Akun daring belum terhubung."
-            tone="warning"
+            title="Mode demo lokal"
+            message="Perubahan disimpan selama sesi terbuka tanpa akun daring."
+            tone="info"
           />
-          <PaperCard>
+          <View
+            style={{
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: 14,
+              padding: 14,
+              marginBottom: 14,
+            }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View
                 style={{
@@ -123,64 +276,49 @@ export default function LoginScreen() {
                   backgroundColor: colors.primarySoft,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginRight: AppLayout.space12,
+                  marginRight: 12,
                 }}
               >
-                <DesignIcon name="user" size={20} color={colors.primary} />
+                <DesignIcon name="user" size={20} color={colors.primary} filled />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
                   style={[
-                    uiTextStyles.bodyLarge,
-                    { fontWeight: '700', color: colors.ink },
+                    uiTextStyles.titleMedium,
+                    { color: colors.ink, fontWeight: '700' },
                   ]}
                 >
                   Mahasiswa demo
                 </Text>
                 <Text
                   style={[
-                    uiTextStyles.bodyMedium,
-                    { fontWeight: '600', color: colors.onPrimarySoft },
+                    uiTextStyles.bodySmall,
+                    { color: colors.inkSecondary, marginTop: 2 },
                   ]}
                 >
-                  3 tugas · 540 menit tersisa
+                  3 tugas aktif · 540 menit tersisa
                 </Text>
               </View>
             </View>
             <Divider />
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <DesignIcon name="calendar" size={16} color={colors.inkMuted} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <DesignIcon name="calendar" size={15} color={colors.inkMuted} />
               <Text
                 style={[
-                  uiTextStyles.bodyMedium,
-                  { color: colors.inkSecondary, marginLeft: 8 },
+                  uiTextStyles.mono,
+                  { color: colors.inkSecondary, fontSize: 12 },
                 ]}
               >
                 Senin, 9 November 2026 · 18:00 WIB
               </Text>
             </View>
-          </PaperCard>
-
-          <Text
-            style={[
-              uiTextStyles.bodySmall,
-              { color: colors.inkSecondary, marginBottom: AppLayout.space16 },
-            ]}
-          >
-            Kontrol memajukan jam hanya ada di Jadwal demo. Bukan waktu perangkat.
-          </Text>
+          </View>
 
           <AppButton
             label="Buka demo lokal"
             icon="arrowRight"
             onPress={auth.enterDemo}
           />
-          <View style={{ alignItems: 'center', marginTop: AppLayout.space8 }}>
-            <AppTextButton
-              label="Kembali ke masuk"
-              onPress={() => changeView('login')}
-            />
-          </View>
         </>
       ) : isConfirmation ? (
         <>
@@ -228,7 +366,7 @@ export default function LoginScreen() {
           {!auth.isCloudConfigured ? (
             <Notice
               title="Akun daring belum terhubung"
-              message="Isi EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY pada file .env, atau gunakan Demo lokal."
+              message="Isi EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY pada .env, atau gunakan tab Demo."
               tone="warning"
             />
           ) : null}
@@ -303,59 +441,23 @@ export default function LoginScreen() {
               pending
                 ? 'Memeriksa akun…'
                 : isRegister
-                  ? 'Daftar'
+                  ? 'Daftar akun'
                   : 'Masuk'
             }
             loading={pending}
             disabled={pending || !auth.isCloudConfigured}
             onPress={() => void submit()}
           />
-
-          <View style={{ height: 10 }} />
-
-          <AppButton
-            label={
-              isRegister
-                ? 'Sudah punya akun? Masuk'
-                : 'Belum punya akun? Daftar'
-            }
-            secondary
-            disabled={pending}
-            onPress={() => changeView(isRegister ? 'login' : 'register')}
-          />
-
-          {!isRegister ? (
-            <PaperCard
-              color={colors.surfaceMuted}
-              style={{ marginTop: AppLayout.space16 }}
-            >
-              <Text
-                style={[
-                  uiTextStyles.bodyMedium,
-                  { fontWeight: '700', color: colors.ink },
-                ]}
-              >
-                Ingin melihat dulu?
-              </Text>
-              <Text
-                style={[
-                  uiTextStyles.bodyMedium,
-                  { color: colors.inkSecondary, marginTop: 4, marginBottom: 12 },
-                ]}
-              >
-                Coba contoh lokal. Tidak membuat akun daring dan tidak menyimpan
-                data setelah ditutup.
-              </Text>
-              <AppButton
-                label="Coba demo lokal"
-                secondary
-                disabled={pending}
-                onPress={() => changeView('demo')}
-              />
-            </PaperCard>
-          ) : null}
         </>
       )}
+    </PaperCard>
+  );
+
+  return (
+    <PageContent wide>
+      <View style={{ marginTop: isDesktop ? 36 : 8 }}>
+        <ResponsiveColumns primary={brandSide} secondary={authCardSide} />
+      </View>
     </PageContent>
   );
 }

@@ -10,6 +10,7 @@ import {
   ConfirmModal,
   EmptyState,
   ErrorNotice,
+  KpiStrip,
   PageContent,
   PageHeading,
   PaperCard,
@@ -143,6 +144,7 @@ export default function TasksScreen() {
   return (
     <>
       <PageContent
+        wide
         actions={
           <AppButton
             label="Tambah tugas"
@@ -184,6 +186,37 @@ export default function TasksScreen() {
         />
 
         <ErrorNotice message={planner.error} />
+
+        {allTasks.length > 0 ? (
+          <KpiStrip
+            items={[
+              {
+                label: 'Tugas aktif',
+                value: String(allTasks.length - completedTotal),
+                hint:
+                  groups.overdue.length > 0
+                    ? `${groups.overdue.length} terlambat`
+                    : 'Terkendali',
+                tone: groups.overdue.length > 0 ? 'danger' : 'neutral',
+                icon: 'tasks',
+              },
+              {
+                label: 'Sisa estimasi',
+                value: `${Math.floor(remainingMinutes / 60)}j ${remainingMinutes % 60}m`,
+                hint: `${remainingMinutes} menit`,
+                tone: remainingMinutes > 600 ? 'warning' : 'neutral',
+                icon: 'clock',
+              },
+              {
+                label: 'Tuntas',
+                value: String(completedTotal),
+                hint: `dari ${allTasks.length} tugas`,
+                tone: completedTotal > 0 ? 'success' : 'neutral',
+                icon: 'checkCircle',
+              },
+            ]}
+          />
+        ) : null}
 
         {allTasks.length > 0 && (filtersExpanded || hasActiveFilter) ? (
           <PaperCard>

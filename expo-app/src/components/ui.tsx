@@ -11,27 +11,39 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppFonts, AppLayout } from '../theme/tokens';
+import { BrandLogo } from './BrandLogo';
 import { DesignIcon, DesignIconName } from './DesignIcon';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
+export function useIsDesktopWeb() {
+  const { width } = useWindowDimensions();
+  return width >= AppLayout.desktopBreakpoint;
+}
+
 export function PageContent({
   children,
   actions,
+  wide = false,
   contentContainerStyle,
 }: {
   children: React.ReactNode;
   actions?: React.ReactNode;
+  wide?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isDesktop = useIsDesktopWeb();
+  const maxWidth =
+    wide && isDesktop ? AppLayout.webContentWidth : AppLayout.contentWidth;
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: colors.canvas }]}
@@ -43,11 +55,16 @@ export function PageContent({
         keyboardDismissMode="on-drag"
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: actions ? AppLayout.space16 : AppLayout.section + insets.bottom },
+          isDesktop && styles.scrollContentDesktop,
+          {
+            paddingBottom: actions
+              ? AppLayout.space16
+              : (isDesktop ? 40 : 108) + insets.bottom,
+          },
           contentContainerStyle,
         ]}
       >
-        <View style={styles.constrained}>{children}</View>
+        <View style={[styles.constrained, { maxWidth }]}>{children}</View>
       </ScrollView>
       {actions ? (
         <View
@@ -60,10 +77,195 @@ export function PageContent({
             },
           ]}
         >
-          <View style={styles.constrained}>{actions}</View>
+          <View style={[styles.constrained, { maxWidth }]}>{actions}</View>
         </View>
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+export function ResponsiveColumns({
+  primary,
+  secondary,
+}: {
+  primary: React.ReactNode;
+  secondary: React.ReactNode;
+}) {
+  const isDesktop = useIsDesktopWeb();
+  if (!isDesktop) {
+    return (
+      <>
+        {primary}
+        {secondary}
+      </>
+    );
+  }
+  return (
+    <View style={styles.desktopColumns}>
+      <View style={styles.desktopPrimaryCol}>{primary}</View>
+      <View style={styles.desktopSecondaryCol}>{secondary}</View>
+    </View>
+  );
+}
+
+export function KpiStrip({
+  items,
+}: {
+  items: ReadonlyArray<{
+    label: string;
+    value: string;
+    hint?: string;
+    tone?: StatusTone;
+    icon?: DesignIconName;
+  }>;
+}) {
+  const { colors, isDark } = useAppTheme();
+  return (
+    <View style={styles.kpiRow}>
+      {items.map((item) => {
+        const valueColor =
+          item.tone === 'danger'
+            ? colors.dangerInk
+            : item.tone === 'warning'
+              ? colors.warningInk
+              : item.tone === 'success'
+                ? colors.successInk
+                : colors.ink;
+        const [iconBg, iconFg, fallbackIcon] =
+          item.tone === 'danger'
+            ? [colors.dangerBg, colors.dangerInk, 'alertCircle' as DesignIconName]
+            : item.tone === 'warning'
+              ? [colors.warningBg, colors.warningInk, 'clock' as DesignIconName]
+              : item.tone === 'success'
+                ? [colors.primarySoft, colors.primary, 'checkCircle' as DesignIconName]
+                : [colors.surfaceMuted, colors.inkSecondary, 'tasks' as DesignIconName];
+        return (
+          <View
+            key={item.label}
+            style={[
+              styles.kpiTile,
+              !isDark && styles.paperCardLightShadow,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={styles.kpiHeaderRow}>
+              <Text
+                numberOfLines={1}
+                style={[styles.kpiLabel, { color: colors.inkMuted }]}
+              >
+                {item.label}
+              </Text>
+              <View style={[styles.kpiIconCircle, { backgroundColor: iconBg }]}>
+                <DesignIcon
+                  name={item.icon ?? fallbackIcon}
+                  size={15}
+                  color={iconFg}
+                  filled
+                />
+              </View>
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[styles.kpiValue, { color: valueColor }]}
+            >
+              {item.value}
+            </Text>
+            {item.hint ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.kpiHint, { color: colors.inkSecondary }]}
+              >
+                {item.hint}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export function SessionListRow({
+  startClock,
+  durationLabel,
+  title,
+  subtitle,
+  statusText,
+  statusTone = 'info',
+  onPress,
+}: {
+  startClock: string;
+  durationLabel: string;
+  title: string;
+  subtitle?: string;
+  statusText: string;
+  statusTone?: StatusTone;
+  onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${startClock}, ${statusText}`}
+      style={({ pressed }) => [
+        styles.sessionRow,
+        {
+          backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
+          borderRadius: 14,
+        },
+        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+      ]}
+    >
+      <View
+        style={[
+          styles.sessionTimeBadge,
+          {
+            backgroundColor: colors.primarySoft,
+            borderColor: `${colors.primary}22`,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.sessionTimeStart,
+            { color: colors.onPrimarySoft },
+          ]}
+        >
+          {startClock}
+        </Text>
+        <Text
+          style={[
+            styles.sessionTimeDur,
+            { color: colors.onPrimarySoft, opacity: 0.78 },
+          ]}
+        >
+          {durationLabel}
+        </Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          numberOfLines={1}
+          style={[styles.titleMedium, { color: colors.ink }]}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.bodySmall, { color: colors.inkSecondary, marginTop: 2 }]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <StatusBadge label={statusText} tone={statusTone} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -73,29 +275,63 @@ export function FocusPanel({
   description,
   footer,
   icon = 'clock',
+  useBrandLogo = false,
 }: {
   eyebrow: string;
   title: string;
   description?: string;
   footer?: React.ReactNode;
   icon?: DesignIconName;
+  useBrandLogo?: boolean;
 }) {
   const { colors } = useAppTheme();
   return (
     <View
       style={[
         styles.focusPanel,
-        { backgroundColor: colors.panel },
+        {
+          backgroundColor: colors.panel,
+          borderColor: colors.panelMuted,
+        },
       ]}
     >
+      <View
+        pointerEvents="none"
+        style={[
+          styles.organicAccentBar,
+          { backgroundColor: colors.gradientMid },
+          Platform.OS === 'web'
+            ? ({
+                backgroundImage: `linear-gradient(90deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 55%, ${colors.gradientEnd} 100%)`,
+              } as unknown as ViewStyle)
+            : null,
+        ]}
+      />
       <View style={styles.rowCenter}>
-        <View style={[styles.focusIconCircle, { backgroundColor: colors.accent }]}>
-          <DesignIcon name={icon} size={20} color={colors.onAccent} />
-        </View>
+        {useBrandLogo ? (
+          <BrandLogo size={38} />
+        ) : (
+          <View
+            style={[
+              styles.focusIconCircle,
+              {
+                backgroundColor: `${colors.gradientMid}22`,
+                borderColor: `${colors.gradientMid}44`,
+              },
+            ]}
+          >
+            <DesignIcon
+              name={icon}
+              size={18}
+              color={colors.gradientStart}
+              filled
+            />
+          </View>
+        )}
         <Text
           style={[
             styles.eyebrow,
-            { color: colors.onPanel, marginLeft: AppLayout.space12 },
+            { color: colors.gradientMid, marginLeft: AppLayout.space12 },
           ]}
         >
           {eyebrow}
@@ -104,7 +340,7 @@ export function FocusPanel({
       <Text
         style={[
           styles.displayTitle,
-          { color: colors.onPanel, marginTop: AppLayout.section },
+          { color: colors.onPanel, marginTop: AppLayout.space16 },
         ]}
       >
         {title}
@@ -113,13 +349,13 @@ export function FocusPanel({
         <Text
           style={[
             styles.bodyMedium,
-            { color: colors.onPanel, marginTop: AppLayout.space12, opacity: 0.92 },
+            { color: colors.onPanel, marginTop: AppLayout.space8, opacity: 0.78 },
           ]}
         >
           {description}
         </Text>
       ) : null}
-      {footer ? <View style={{ marginTop: AppLayout.section }}>{footer}</View> : null}
+      {footer ? <View style={{ marginTop: 20 }}>{footer}</View> : null}
     </View>
   );
 }
@@ -197,11 +433,12 @@ export function PaperCard({
   borderColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   return (
     <View
       style={[
         styles.paperCard,
+        !isDark && styles.paperCardLightShadow,
         {
           backgroundColor: color ?? colors.surface,
           borderColor: borderColor ?? colors.border,
@@ -236,9 +473,14 @@ export function StatusBadge({
             : [colors.surfaceMuted, colors.inkSecondary];
 
   return (
-    <View style={[styles.badge, { backgroundColor: bg }]}>
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: bg, borderColor: `${fg}26`, borderWidth: 1 },
+      ]}
+    >
       {icon ? (
-        <View style={{ marginRight: 6 }}>
+        <View style={{ marginRight: 5 }}>
           <DesignIcon name={icon} size={13} color={fg} />
         </View>
       ) : null}
@@ -341,14 +583,14 @@ export function AppButton({
     : highlighted
       ? colors.accent
       : secondary
-        ? colors.surface
+        ? colors.surfaceMuted
         : colors.primary;
   const pressedFill = destructive
     ? colors.dangerPressed
     : highlighted
       ? colors.accentPressed
       : secondary
-        ? colors.primarySoft
+        ? colors.border
         : colors.primaryPressed;
   const fg = destructive
     ? colors.onDanger
@@ -384,6 +626,7 @@ export function AppButton({
               ? colors.outline
               : 'transparent',
           borderWidth: secondary || isDisabled ? 1 : 0,
+          transform: pressed && !isDisabled ? [{ scale: 0.985 }] : undefined,
         },
         style,
       ]}
@@ -676,11 +919,11 @@ export function SelectChip({
           : null,
         {
           backgroundColor: selected
-            ? colors.primary
+            ? colors.panel
             : pressed
               ? colors.primarySoft
-              : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
+              : colors.surfaceMuted,
+          borderColor: selected ? colors.panel : colors.border,
           opacity: disabled ? 0.55 : 1,
         },
       ]}
@@ -688,7 +931,7 @@ export function SelectChip({
       <Text
         style={[
           styles.labelMedium,
-          { color: selected ? colors.onPrimary : colors.ink },
+          { color: selected ? colors.onPanel : colors.ink },
         ]}
       >
         {label}
@@ -869,9 +1112,108 @@ const styles = StyleSheet.create({
     paddingTop: AppLayout.space16,
     alignItems: 'center',
   },
+  scrollContentDesktop: {
+    paddingHorizontal: 32,
+    paddingTop: 28,
+  },
   constrained: {
     width: '100%',
     maxWidth: AppLayout.contentWidth,
+  },
+  desktopColumns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
+  },
+  desktopPrimaryCol: {
+    flex: 1.55,
+    minWidth: 0,
+  },
+  desktopSecondaryCol: {
+    flex: 1,
+    minWidth: 320,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: AppLayout.space16,
+  },
+  kpiTile: {
+    flex: 1,
+    borderRadius: AppLayout.miniCardRadius,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    minWidth: 0,
+  },
+  kpiHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 8,
+  },
+  kpiIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  kpiLabel: {
+    fontFamily: AppFonts.sans,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  kpiValue: {
+    fontFamily: AppFonts.mono,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  kpiHint: {
+    fontFamily: AppFonts.sans,
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  sessionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+  },
+  sessionTimeBadge: {
+    minWidth: 74,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sessionTimeStart: {
+    fontFamily: AppFonts.mono,
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  sessionTimeDur: {
+    fontFamily: AppFonts.mono,
+    fontSize: 10.5,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  organicAccentBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   stickyActions: {
     width: '100%',
@@ -890,28 +1232,64 @@ const styles = StyleSheet.create({
   },
   focusPanel: {
     borderRadius: AppLayout.panelRadius,
+    borderWidth: 1,
     padding: AppLayout.section,
     marginBottom: AppLayout.space16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  focusRingOuter: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    borderWidth: 1,
+    top: -88,
+    right: -68,
+    opacity: 0.55,
+  },
+  focusRingInner: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    top: -38,
+    right: -18,
+    opacity: 0.35,
   },
   focusIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  eyebrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  eyebrowDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 7,
+  },
   eyebrow: {
     fontFamily: AppFonts.sans,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   displayTitle: {
     fontFamily: AppFonts.sans,
     fontSize: 30,
     lineHeight: 36,
     fontWeight: '700',
-    letterSpacing: -0.6,
+    letterSpacing: -0.75,
   },
   headlineMedium: {
     fontFamily: AppFonts.sans,
@@ -965,17 +1343,24 @@ const styles = StyleSheet.create({
     padding: AppLayout.space16,
     marginBottom: AppLayout.space12,
   },
+  paperCardLightShadow: {
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.045,
+    shadowRadius: 16,
+    elevation: 2,
+  },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    borderRadius: AppLayout.pillRadius,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
   },
   badgeText: {
     fontFamily: AppFonts.sans,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   notice: {
@@ -987,7 +1372,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: AppLayout.fieldHeight,
     borderRadius: AppLayout.controlRadius,
-    paddingHorizontal: AppLayout.space16,
+    paddingHorizontal: AppLayout.space16 + 2,
     paddingVertical: AppLayout.space12,
     flexDirection: 'row',
     alignItems: 'center',

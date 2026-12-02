@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
@@ -10,12 +10,17 @@ import {
   EmptyState,
   ErrorNotice,
   FocusPanel,
+  KpiStrip,
   Notice,
   PageContent,
+  PageHeading,
   PaperCard,
+  ResponsiveColumns,
   SectionHeader,
+  SessionListRow,
   StatusBadge,
   uiTextStyles,
+  useIsDesktopWeb,
 } from '../../src/components/ui';
 import { statusLabel } from '../../src/planner/models';
 import {
@@ -28,12 +33,13 @@ import {
 import { usePlanner } from '../../src/state/PlannerContext';
 import { computeRelativeDeadlineBadge } from '../../src/state/plannerHelpers';
 import { useAppTheme } from '../../src/theme/ThemeContext';
-import { AppLayout } from '../../src/theme/tokens';
+import { AppFonts, AppLayout } from '../../src/theme/tokens';
 
 export default function HomeScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
+  const isDesktop = useIsDesktopWeb();
 
   const tasks = planner.snapshot.tasks;
   const active = tasks
@@ -76,11 +82,10 @@ export default function HomeScreen() {
     (hasTasks ? 1 : 0) + (hasWindows ? 1 : 0) + (hasSessions ? 1 : 0);
   const allTasksCompleted = tasks.length > 0 && active.length === 0;
 
-  return (
-    <PageContent>
-      <OfflineBanner />
-
+  const primaryColumn = (
+    <>
       <FocusPanel
+        useBrandLogo
         eyebrow={
           nextSession
             ? started
@@ -93,7 +98,7 @@ export default function HomeScreen() {
           nextSession
             ? (nextTask?.title ?? nextSession.taskId)
             : active.length === 0
-              ? 'Semua tugas\nterkendali.'
+              ? 'Semua tugas terkendali.'
               : `${active.length} tugas aktif`
         }
         description={
@@ -101,41 +106,75 @@ export default function HomeScreen() {
             ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB (${minutesBetween(nextSession.startsAt, nextSession.endsAt)} menit)`
             : active.length === 0
               ? 'Tambahkan tugas atau atur rentang belajar untuk menyusun jadwal 14 hari.'
-              : `Total ${totalRemaining} menit sisa pengerjaan. Hitung pratinjau di tab Jadwal untuk menyusun sesi belajar.`
+              : `Total ${formatMinutesDuration(totalRemaining)} sisa pengerjaan. Hitung pratinjau di Jadwal untuk menyusun sesi.`
         }
         footer={
-          nextSession ? (
-            <AppButton
-              label={started ? 'Catat progres sesi' : 'Buka detail sesi'}
-              icon="arrowRight"
-              highlighted
-              onPress={() => router.push(`/session/${nextSession.id}`)}
-            />
-          ) : (
-            <AppButton
-              label={active.length === 0 ? 'Tambah tugas pertama' : 'Buka tab Jadwal'}
-              icon={active.length === 0 ? 'plus' : 'calendar'}
-              highlighted
-              disabled={active.length === 0 && locked}
-              onPress={() =>
-                active.length === 0
-                  ? router.push('/task/new')
-                  : router.push('/(tabs)/schedule')
-              }
-            />
-          )
+          <View style={isDesktop ? { alignSelf: 'flex-start' } : undefined}>
+            {nextSession ? (
+              <AppButton
+                label={started ? 'Catat progres sesi' : 'Mulai sesi fokus'}
+                icon="arrowRight"
+                highlighted
+                onPress={() => router.push(`/session/${nextSession.id}`)}
+              />
+            ) : (
+              <AppButton
+                label={
+                  active.length === 0
+                    ? 'Tambah tugas pertama'
+                    : 'Susun jadwal 14 hari'
+                }
+                icon={active.length === 0 ? 'plus' : 'calendar'}
+                highlighted
+                disabled={active.length === 0 && locked}
+                onPress={() =>
+                  active.length === 0
+                    ? router.push('/task/new')
+                    : router.push('/(tabs)/schedule')
+                }
+              />
+            )}
+          </View>
         }
       />
 
-      {/* Panduan Awal 3 Langkah */}
+      <KpiStrip
+        items={[
+          {
+            label: 'Tugas aktif',
+            value: String(active.length),
+            hint:
+              overdue.length > 0
+                ? `${overdue.length} lewat tenggat`
+                : 'Semua tepat waktu',
+            tone: overdue.length > 0 ? 'danger' : 'neutral',
+            icon: 'tasks',
+          },
+          {
+            label: 'Sisa beban',
+            value: formatMinutesDuration(totalRemaining),
+            hint: 'Total estimasi',
+            tone: totalRemaining > 600 ? 'warning' : 'neutral',
+            icon: 'clock',
+          },
+          {
+            label: 'Sesi hari ini',
+            value: String(todaySessions.length),
+            hint: todayLabel,
+            tone: todaySessions.length > 0 ? 'success' : 'neutral',
+            icon: 'calendar',
+          },
+        ]}
+      />
+
       {planner.shouldShowOnboardingGuide ? (
-        <PaperCard color={colors.primarySoft} borderColor={colors.primary}>
+        <PaperCard color={colors.primarySoft} borderColor={`${colors.primary}33`}>
           <View
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
-              marginBottom: 4,
+              marginBottom: 8,
             }}
           >
             <View style={{ flex: 1 }}>
@@ -150,7 +189,7 @@ export default function HomeScreen() {
               <Text
                 style={[
                   uiTextStyles.bodySmall,
-                  { color: colors.onPrimarySoft, marginTop: 2 },
+                  { color: colors.onPrimarySoft, opacity: 0.85, marginTop: 2 },
                 ]}
               >
                 {onboardingCompletedSteps} dari 3 langkah selesai
@@ -158,6 +197,7 @@ export default function HomeScreen() {
             </View>
             <AppTextButton
               label="Tutup"
+              color={colors.onPrimarySoft}
               onPress={() => void planner.dismissOnboarding()}
             />
           </View>
@@ -193,14 +233,14 @@ export default function HomeScreen() {
         </PaperCard>
       ) : null}
 
-      {/* Kartu Perayaan Semua Tugas Selesai */}
       {allTasksCompleted ? (
-        <PaperCard color={colors.successBg} borderColor={colors.successInk}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <PaperCard color={colors.successBg} borderColor={`${colors.successInk}33`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <DesignIcon
               name="checkCircle"
-              size={22}
+              size={24}
               color={colors.successInk}
+              filled
             />
             <View style={{ flex: 1 }}>
               <Text
@@ -209,7 +249,7 @@ export default function HomeScreen() {
                   { color: colors.successInk, fontWeight: '700' },
                 ]}
               >
-                Semua target tugas tuntas!
+                Semua target tugas tuntas
               </Text>
               <Text
                 style={[
@@ -217,8 +257,8 @@ export default function HomeScreen() {
                   { color: colors.inkSecondary, marginTop: 2 },
                 ]}
               >
-                {tasks.length} tugas tercatat sudah selesai semua. Nikmati
-                waktu istirahat Anda atau tambahkan tugas baru bila diperlukan.
+                {tasks.length} tugas tercatat sudah selesai. Nikmati waktu
+                istirahat atau tambah target baru.
               </Text>
             </View>
           </View>
@@ -242,7 +282,6 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {/* Peringatan Dini Indeks Beban Tenggat (CrunchIndex) */}
       {crunch.hasWarning && peak ? (
         <Notice
           title={
@@ -295,22 +334,21 @@ export default function HomeScreen() {
 
       <ErrorNotice message={planner.error} />
 
-      {/* Draf Progres Luring (F8) */}
       {planner.pendingOfflineDrafts.length > 0 ? (
-        <PaperCard color={colors.warningBg} borderColor={colors.warningInk}>
+        <PaperCard color={colors.warningBg} borderColor={`${colors.warningInk}44`}>
           <SectionHeader
             title={`Draf progres luring (${planner.pendingOfflineDrafts.length})`}
             subtitle={
               planner.isOfflineSnapshot
                 ? 'Menunggu koneksi kembali untuk dikirim ke server.'
-                : 'Perangkat daring! Kirim draf progres yang tersimpan saat luring.'
+                : 'Perangkat daring. Kirim draf progres yang tersimpan saat luring.'
             }
           />
           {!planner.isOfflineSnapshot &&
           planner.pendingOfflineDrafts.length > 1 ? (
             <View style={{ marginBottom: AppLayout.space12 }}>
               <AppButton
-                label={`Kirim semua draf progres (${planner.pendingOfflineDrafts.length})`}
+                label={`Kirim semua draf (${planner.pendingOfflineDrafts.length})`}
                 icon="check"
                 compact
                 disabled={locked}
@@ -327,7 +365,7 @@ export default function HomeScreen() {
                 style={{
                   backgroundColor: colors.surface,
                   borderRadius: 12,
-                  padding: 10,
+                  padding: 12,
                   marginBottom: 8,
                 }}
               >
@@ -353,7 +391,7 @@ export default function HomeScreen() {
                     ? ` · fokus ${draft.measuredFocusMinutes} mnt`
                     : ''}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                   <View style={{ flex: 1 }}>
                     <AppButton
                       label="Kirim sekarang"
@@ -382,8 +420,70 @@ export default function HomeScreen() {
         </PaperCard>
       ) : null}
 
-      {/* Akses cepat Wawasan Belajar (F7) */}
-      <Pressable onPress={() => router.push('/insights')}>
+      <SectionHeader
+        title="Agenda hari ini"
+        subtitle={todayLabel}
+        trailing={
+          <AppTextButton
+            label="Lihat jadwal"
+            icon="arrowRight"
+            onPress={() => router.push('/(tabs)/schedule')}
+          />
+        }
+      />
+      {todaySessions.length === 0 ? (
+        <EmptyState
+          title="Belum ada sesi hari ini"
+          message="Hitung pratinjau dan konfirmasi jadwal agar sesi belajar muncul di agenda."
+        />
+      ) : (
+        <PaperCard style={{ paddingVertical: 8, paddingHorizontal: 8 }}>
+          {todaySessions.map((s, idx) => {
+            const task = planner.taskById(s.taskId);
+            const dur = minutesBetween(s.startsAt, s.endsAt);
+            return (
+              <View key={s.id}>
+                <SessionListRow
+                  startClock={clockLabel(s.startsAt)}
+                  durationLabel={`${dur} mnt`}
+                  title={task?.title ?? s.taskId}
+                  subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${task?.course ? ` · ${task.course}` : ''}`}
+                  statusText={statusLabel(s.status)}
+                  statusTone={
+                    s.status === 'completed'
+                      ? 'success'
+                      : s.status === 'missed'
+                        ? 'danger'
+                        : 'info'
+                  }
+                  onPress={() => router.push(`/session/${s.id}`)}
+                />
+                {idx < todaySessions.length - 1 ? (
+                  <View
+                    style={{
+                      height: 1,
+                      backgroundColor: colors.border,
+                      marginHorizontal: 8,
+                    }}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </PaperCard>
+      )}
+    </>
+  );
+
+  const secondaryColumn = (
+    <>
+      <Pressable
+        onPress={() => router.push('/insights')}
+        style={({ pressed }) => [
+          pressed && { opacity: 0.88 },
+          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+        ]}
+      >
         <PaperCard>
           <View
             style={{
@@ -395,16 +495,21 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
               <View
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: 42,
+                  height: 42,
                   borderRadius: 12,
-                  backgroundColor: colors.infoBg,
+                  backgroundColor: colors.primarySoft,
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginRight: 12,
                 }}
               >
-                <DesignIcon name="barChart" size={20} color={colors.infoInk} />
+                <DesignIcon
+                  name="barChart"
+                  size={20}
+                  color={colors.primary}
+                  filled
+                />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
@@ -417,36 +522,42 @@ export default function HomeScreen() {
                   ]}
                 >
                   {insights.isEmpty
-                    ? 'Lihat konsistensi & kalibrasi estimasi Anda.'
+                    ? 'Lihat konsistensi & kalibrasi estimasi.'
                     : `${formatMinutesDuration(insights.totalCompletedMinutes)} · ${insights.activeDaysLast14} hari aktif (14 hr)`}
                 </Text>
               </View>
             </View>
-            <DesignIcon name="arrowRight" size={18} color={colors.inkMuted} />
+            <DesignIcon name="chevronRight" size={18} color={colors.inkMuted} />
           </View>
         </PaperCard>
       </Pressable>
 
       {overdue.length > 0 ? (
-        <>
+        <View style={{ marginTop: 8 }}>
           <SectionHeader
             title="Tenggat terlewat"
-            subtitle={`${overdue.length} tugas perlu ditinjau segera.`}
+            subtitle={`${overdue.length} tugas perlu ditinjau segera`}
           />
           {overdue.map((t) => (
-            <Pressable key={t.id} onPress={() => router.push(`/task/${t.id}`)}>
-              <PaperCard borderColor={colors.dangerInk}>
+            <Pressable
+              key={t.id}
+              onPress={() => router.push(`/task/${t.id}`)}
+              style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null}
+            >
+              <PaperCard borderColor={`${colors.dangerInk}55`}>
                 <View
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    gap: 8,
                   }}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
                       uiTextStyles.titleMedium,
-                      { color: colors.ink, flex: 1, marginRight: 8 },
+                      { color: colors.ink, flex: 1 },
                     ]}
                   >
                     {t.title}
@@ -456,174 +567,143 @@ export default function HomeScreen() {
                 <Text
                   style={[
                     uiTextStyles.bodySmall,
-                    { color: colors.dangerInk, marginTop: 6 },
+                    {
+                      color: colors.dangerInk,
+                      marginTop: 6,
+                      fontFamily: AppFonts.mono,
+                    },
                   ]}
                 >
-                  Tenggat {dateTimeLabel(t.deadlineAt)} · sisa {t.remainingMinutes}{' '}
-                  mnt
+                  {dateTimeLabel(t.deadlineAt)} · {t.remainingMinutes} mnt
                 </Text>
               </PaperCard>
             </Pressable>
           ))}
-        </>
+        </View>
       ) : null}
 
-      <SectionHeader
-        title="Agenda hari ini"
-        subtitle={todayLabel}
-        trailing={
-          <AppTextButton
-            label="Lihat jadwal"
-            onPress={() => router.push('/(tabs)/schedule')}
-          />
-        }
-      />
-      {todaySessions.length === 0 ? (
-        <EmptyState
-          title="Belum ada sesi hari ini"
-          message="Hitung pratinjau dan konfirmasi jadwal agar sesi belajar muncul di agenda."
-        />
-      ) : (
-        <PaperCard>
-          {todaySessions.map((s, idx) => {
-            const task = planner.taskById(s.taskId);
-            return (
-              <View key={s.id}>
-                <Pressable
-                  onPress={() => router.push(`/session/${s.id}`)}
-                  style={{ paddingVertical: 8 }}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text
-                      style={[uiTextStyles.mono, { color: colors.onPrimarySoft }]}
-                    >
-                      {clockLabel(s.startsAt)}–{clockLabel(s.endsAt)} WIB
-                    </Text>
-                    <StatusBadge
-                      label={statusLabel(s.status)}
-                      tone={
-                        s.status === 'completed'
-                          ? 'success'
-                          : s.status === 'missed'
-                            ? 'danger'
-                            : 'info'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      uiTextStyles.titleMedium,
-                      { color: colors.ink, marginTop: 4 },
-                    ]}
-                  >
-                    {task?.title ?? s.taskId}
-                  </Text>
-                </Pressable>
-                {idx < todaySessions.length - 1 ? <Divider /> : null}
-              </View>
-            );
-          })}
-        </PaperCard>
-      )}
-
-      <SectionHeader
-        title="Tenggat terdekat"
-        subtitle={`${upcomingActive.length} tugas mendatang`}
-        trailing={
-          <AppTextButton
-            label="Semua tugas"
-            onPress={() => router.push('/(tabs)/tasks')}
-          />
-        }
-      />
-      {upcomingActive.length === 0 ? (
-        <EmptyState
-          title="Belum ada tugas mendatang"
-          message="Catat tugas kuliah beserta estimasi durasi pengerjaannya."
-          action={
-            <AppButton
-              label="Tambah tugas"
-              icon="plus"
-              compact
-              disabled={locked}
-              onPress={() => router.push('/task/new')}
+      <View style={{ marginTop: 8 }}>
+        <SectionHeader
+          title="Tenggat terdekat"
+          subtitle={`${upcomingActive.length} tugas mendatang`}
+          trailing={
+            <AppTextButton
+              label="Semua"
+              icon="arrowRight"
+              onPress={() => router.push('/(tabs)/tasks')}
             />
           }
         />
-      ) : (
-        <PaperCard>
-          {upcomingActive.slice(0, 5).map((t, idx) => {
-            const relBadge = computeRelativeDeadlineBadge(
-              t.deadlineAt,
-              planner.now,
-            );
-            return (
-              <View key={t.id}>
-                <Pressable
-                  onPress={() => router.push(`/task/${t.id}`)}
-                  style={{ paddingVertical: 8 }}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
+        {upcomingActive.length === 0 ? (
+          <EmptyState
+            title="Belum ada tugas mendatang"
+            message="Catat tugas kuliah beserta estimasi durasi pengerjaannya."
+            action={
+              <AppButton
+                label="Tambah tugas"
+                icon="plus"
+                compact
+                disabled={locked}
+                onPress={() => router.push('/task/new')}
+              />
+            }
+          />
+        ) : (
+          <PaperCard style={{ paddingVertical: 6, paddingHorizontal: 10 }}>
+            {upcomingActive.slice(0, 5).map((t, idx) => {
+              const relBadge = computeRelativeDeadlineBadge(
+                t.deadlineAt,
+                planner.now,
+              );
+              const dotColor =
+                relBadge.tone === 'warning'
+                  ? colors.warningInk
+                  : relBadge.tone === 'info'
+                    ? colors.infoInk
+                    : colors.primary;
+              return (
+                <View key={t.id}>
+                  <Pressable
+                    onPress={() => router.push(`/task/${t.id}`)}
+                    style={({ pressed }) => [
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingVertical: 11,
+                        paddingHorizontal: 6,
+                        borderRadius: 12,
+                        backgroundColor: pressed
+                          ? colors.surfaceMuted
+                          : 'transparent',
+                        gap: 10,
+                      },
+                      Platform.OS === 'web'
+                        ? ({ cursor: 'pointer' } as ViewStyle)
+                        : null,
+                    ]}
                   >
-                    <View style={{ flex: 1, marginRight: 8 }}>
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: dotColor,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
-                        style={[uiTextStyles.titleMedium, { color: colors.ink }]}
+                        numberOfLines={1}
+                        style={[uiTextStyles.bodyMedium, { color: colors.ink, fontWeight: '700' }]}
                       >
                         {t.title}
                       </Text>
                       <Text
+                        numberOfLines={1}
                         style={[
                           uiTextStyles.bodySmall,
                           { color: colors.inkSecondary, marginTop: 2 },
                         ]}
                       >
                         {t.course ? `${t.course} · ` : ''}
-                        {dateTimeLabel(t.deadlineAt)}
+                        {relBadge.label}
                       </Text>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          flexWrap: 'wrap',
-                          gap: 6,
-                          marginTop: 6,
-                        }}
-                      >
-                        <StatusBadge
-                          label={relBadge.label}
-                          tone={relBadge.tone}
-                          icon={relBadge.icon}
-                        />
-                        <StatusBadge
-                          label={`${t.remainingMinutes} mnt`}
-                          tone="info"
-                        />
-                      </View>
                     </View>
-                    <DesignIcon
-                      name="arrowRight"
-                      size={16}
-                      color={colors.inkMuted}
-                    />
-                  </View>
-                </Pressable>
-                {idx < Math.min(upcomingActive.length, 5) - 1 ? <Divider /> : null}
-              </View>
-            );
-          })}
-        </PaperCard>
-      )}
+                    <Text
+                      style={[
+                        uiTextStyles.mono,
+                        {
+                          color: colors.inkSecondary,
+                          fontSize: 12,
+                          fontVariant: ['tabular-nums'],
+                        },
+                      ]}
+                    >
+                      {formatMinutesDuration(t.remainingMinutes)}
+                    </Text>
+                  </Pressable>
+                  {idx < Math.min(upcomingActive.length, 5) - 1 ? (
+                    <Divider />
+                  ) : null}
+                </View>
+              );
+            })}
+          </PaperCard>
+        )}
+      </View>
+    </>
+  );
 
+  return (
+    <PageContent wide>
+      <OfflineBanner />
+      {isDesktop ? (
+        <PageHeading
+          title="Ringkasan"
+          subtitle={`${todayLabel} · Waktu Indonesia Barat (WIB)`}
+        />
+      ) : null}
+      <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
       <View style={{ height: AppLayout.space8 }} />
     </PageContent>
   );
@@ -642,25 +722,31 @@ function OnboardingStep({
   return (
     <Pressable
       onPress={onPress}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 6,
-      }}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 7,
+          opacity: pressed ? 0.72 : 1,
+        },
+        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+      ]}
     >
       <DesignIcon
         name={done ? 'checkCircle' : 'arrowRight'}
-        size={16}
-        color={done ? colors.successInk : colors.primary}
+        size={17}
+        color={done ? colors.primary : colors.onPrimarySoft}
+        filled={done}
       />
       <Text
         style={[
           uiTextStyles.bodySmall,
           {
-            color: done ? colors.inkSecondary : colors.onPrimarySoft,
-            textDecorationLine: done ? 'line-through' : 'none',
-            marginLeft: 8,
+            color: colors.onPrimarySoft,
+            marginLeft: 10,
             flex: 1,
+            textDecorationLine: done ? 'line-through' : 'none',
+            opacity: done ? 0.7 : 1,
           },
         ]}
       >
