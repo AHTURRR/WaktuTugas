@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import { getPlatformSecureStorage } from './platformStorage';
 
 export const SUPABASE_URL = (
@@ -33,7 +34,7 @@ export function getSupabaseClient(): SupabaseClient | null {
         storage: secureStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: Platform.OS === 'web',
       },
     });
   }

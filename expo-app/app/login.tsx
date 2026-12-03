@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, Text, View, ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { DesignIcon } from '../src/components/DesignIcon';
 import {
   AppButton,
-  AppTextButton,
-  AppTextField,
   Divider,
   ErrorNotice,
   FocusPanel,
@@ -19,7 +25,7 @@ import { useAuth } from '../src/state/AuthContext';
 import { useAppTheme } from '../src/theme/ThemeContext';
 import { AppFonts, AppLayout } from '../src/theme/tokens';
 
-type LoginView = 'login' | 'register' | 'demo' | 'confirmation';
+type LoginView = 'google' | 'demo';
 
 export default function LoginScreen() {
   const auth = useAuth();
@@ -27,62 +33,23 @@ export default function LoginScreen() {
   const isDesktop = useIsDesktopWeb();
 
   const [view, setView] = useState<LoginView>(
-    auth.isCloudConfigured ? 'login' : 'demo',
+    auth.isCloudConfigured ? 'google' : 'demo',
   );
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [obscure, setObscure] = useState(true);
   const [pending, setPending] = useState(false);
-  const [resent, setResent] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{
-    name?: string;
-    email?: string;
-    password?: string;
-  }>({});
 
   const changeView = (next: LoginView) => {
     setView(next);
     auth.clearError();
-    setFieldErrors({});
-    setResent(false);
   };
 
-  const validate = (): boolean => {
-    const errs: { name?: string; email?: string; password?: string } = {};
-    if (view === 'register' && name.trim().length === 0) {
-      errs.name = 'Nama wajib diisi.';
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errs.email = 'Masukkan alamat email yang valid.';
-    }
-    if (password.length === 0) {
-      errs.password = 'Kata sandi wajib diisi.';
-    } else if (view === 'register' && password.length < 8) {
-      errs.password = 'Minimal 8 karakter.';
-    }
-    setFieldErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const submit = async () => {
-    if (!validate() || pending) return;
+  const handleGoogleSignIn = async () => {
+    if (pending) return;
     setPending(true);
-    if (view === 'register') {
-      const outcome = await auth.register(name.trim(), email.trim(), password);
-      setPending(false);
-      if (outcome === 'needs_confirmation') {
-        setView('confirmation');
-      }
-      return;
-    }
-    await auth.signIn(email.trim(), password);
+    await auth.signInWithGoogle();
     setPending(false);
   };
 
   const isDemo = view === 'demo';
-  const isRegister = view === 'register';
-  const isConfirmation = view === 'confirmation';
 
   const brandSide = (
     <View>
@@ -91,22 +58,12 @@ export default function LoginScreen() {
         eyebrow="WAKTUTUGAS · WIB"
         icon="calendar"
         title={
-          isDemo
-            ? 'Coba ritme belajar Anda.'
-            : isRegister
-              ? 'Buka ruang untuk fokus.'
-              : isConfirmation
-                ? 'Periksa kotak masuk.'
-                : 'Tugas tertata. Pikiran lega.'
+          isDemo ? 'Coba ritme belajar Anda.' : 'Tugas tertata. Pikiran lega.'
         }
         description={
           isDemo
-            ? 'Jelajahi penjadwalan 14 hari dengan data contoh langsung tanpa membuat akun.'
-            : isRegister
-              ? 'Satu ruang tenang untuk tugas kuliah, rentang belajar, dan sesi pengerjaan.'
-              : isConfirmation
-                ? 'Buka tautan konfirmasi yang kami kirim ke email sebelum masuk.'
-                : 'Susun sesi belajar otomatis dari slot waktu yang benar-benar tersedia.'
+            ? 'Jelajahi penjadwalan 14 hari dengan data contoh langsung tanpa akun.'
+            : 'Masuk satu ketukan dengan akun Google untuk menyusun jadwal belajar 14 hari.'
         }
         footer={
           isDesktop ? (
@@ -170,7 +127,7 @@ export default function LoginScreen() {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: 16,
+          marginBottom: 18,
         }}
       >
         <View
@@ -185,9 +142,8 @@ export default function LoginScreen() {
         >
           {(
             [
-              { key: 'login', label: 'Masuk' },
-              { key: 'register', label: 'Daftar' },
-              { key: 'demo', label: 'Demo' },
+              { key: 'google', label: 'Akun Google' },
+              { key: 'demo', label: 'Demo Lokal' },
             ] as const
           ).map((tab) => {
             const active = view === tab.key;
@@ -256,7 +212,7 @@ export default function LoginScreen() {
         <>
           <Notice
             title="Mode demo lokal"
-            message="Perubahan disimpan selama sesi terbuka tanpa akun daring."
+            message="Perubahan disimpan selama sesi terbuka tanpa akun Google."
             tone="info"
           />
           <View
@@ -320,134 +276,117 @@ export default function LoginScreen() {
             onPress={auth.enterDemo}
           />
         </>
-      ) : isConfirmation ? (
+      ) : (
         <>
-          <Notice
-            title="Konfirmasi email diperlukan"
-            message={`Buka tautan yang dikirim ke ${email.trim()} sebelum masuk.`}
-            tone="info"
-          />
+          <Text
+            style={[
+              uiTextStyles.titleLarge,
+              { color: colors.ink, marginBottom: 6 },
+            ]}
+          >
+            Masuk dengan Google
+          </Text>
           <Text
             style={[
               uiTextStyles.bodyMedium,
-              { color: colors.inkSecondary, marginBottom: AppLayout.space12 },
+              { color: colors.inkSecondary, marginBottom: 16 },
             ]}
           >
-            Belum menerima email? Periksa folder spam.
+            Satu akun Google untuk sinkronisasi tugas, jadwal 14 hari, dan cache
+            luring di ponsel maupun web.
           </Text>
-          <ErrorNotice message={auth.error} />
-          <AppButton
-            label={
-              pending
-                ? 'Mengirim…'
-                : resent
-                  ? 'Email dikirim ulang'
-                  : 'Kirim ulang email'
-            }
-            secondary
-            disabled={pending}
-            onPress={async () => {
-              setPending(true);
-              const ok = await auth.resendConfirmation(email.trim());
-              setPending(false);
-              if (ok) setResent(true);
-            }}
-          />
-          <View style={{ alignItems: 'center', marginTop: AppLayout.space8 }}>
-            <AppTextButton
-              label="Kembali ke masuk"
-              disabled={pending}
-              onPress={() => changeView('login')}
-            />
-          </View>
-        </>
-      ) : (
-        <>
+
           {!auth.isCloudConfigured ? (
             <Notice
               title="Akun daring belum terhubung"
-              message="Isi EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY pada .env, atau gunakan tab Demo."
+              message="Isi EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY pada .env, atau gunakan tab Demo Lokal."
               tone="warning"
             />
           ) : null}
 
-          {isRegister ? (
-            <AppTextField
-              label="Nama"
-              value={name}
-              onChangeText={setName}
-              placeholder="Nama lengkap Anda"
-              editable={!pending && auth.isCloudConfigured}
-              maxLength={120}
-              autoCapitalize="words"
-              errorText={fieldErrors.name}
-            />
-          ) : null}
-
-          <AppTextField
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="nama@kampus.ac.id"
-            editable={!pending && auth.isCloudConfigured}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            errorText={fieldErrors.email}
-            trailing={<DesignIcon name="mail" size={18} color={colors.inkSecondary} />}
-          />
-
-          <AppTextField
-            label="Kata sandi"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Masukkan kata sandi"
-            editable={!pending && auth.isCloudConfigured}
-            secureTextEntry={obscure}
-            helperText={isRegister ? 'Minimal 8 karakter.' : undefined}
-            errorText={fieldErrors.password}
-            onSubmitEditing={() => {
-              if (!pending && auth.isCloudConfigured) void submit();
-            }}
-            trailing={
-              <Pressable
-                onPress={() => setObscure((v) => !v)}
-                accessibilityLabel={
-                  obscure ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi'
-                }
-                style={{ padding: 6 }}
-              >
-                <DesignIcon
-                  name={obscure ? 'eyeOff' : 'eye'}
-                  size={18}
-                  color={colors.inkSecondary}
-                />
-              </Pressable>
-            }
-          />
-
-          {pending ? (
-            <Notice
-              title="Sedang memproses…"
-              message="Menunggu jawaban layanan. Jangan kirim ulang."
-              tone="info"
-            />
-          ) : null}
-
           <ErrorNotice message={auth.error} />
 
-          <AppButton
-            label={
-              pending
-                ? 'Memeriksa akun…'
-                : isRegister
-                  ? 'Daftar akun'
-                  : 'Masuk'
-            }
-            loading={pending}
+          <Pressable
             disabled={pending || !auth.isCloudConfigured}
-            onPress={() => void submit()}
-          />
+            onPress={() => void handleGoogleSignIn()}
+            accessibilityRole="button"
+            accessibilityLabel="Lanjutkan dengan Google"
+            accessibilityState={{
+              disabled: pending || !auth.isCloudConfigured,
+              busy: pending,
+            }}
+            style={({ pressed }) => [
+              styles.googleBtn,
+              {
+                backgroundColor:
+                  pending || !auth.isCloudConfigured
+                    ? colors.surfaceMuted
+                    : pressed
+                      ? colors.surfaceMuted
+                      : colors.surface,
+                borderColor:
+                  pending || !auth.isCloudConfigured
+                    ? colors.border
+                    : colors.outline,
+                transform:
+                  pressed && !pending && auth.isCloudConfigured
+                    ? [{ scale: 0.985 }]
+                    : undefined,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    cursor:
+                      pending || !auth.isCloudConfigured
+                        ? 'not-allowed'
+                        : 'pointer',
+                  } as ViewStyle)
+                : null,
+            ]}
+          >
+            {pending ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <View
+                style={[
+                  styles.googleBadge,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: `${colors.primary}33`,
+                  },
+                ]}
+              >
+                <Text style={[styles.googleGlyph, { color: colors.primary }]}>
+                  G
+                </Text>
+              </View>
+            )}
+            <Text
+              style={[
+                styles.googleLabel,
+                {
+                  color:
+                    pending || !auth.isCloudConfigured
+                      ? colors.inkMuted
+                      : colors.ink,
+                },
+              ]}
+            >
+              {pending ? 'Menghubungkan ke Google…' : 'Lanjutkan dengan Google'}
+            </Text>
+          </Pressable>
+
+          <Text
+            style={[
+              uiTextStyles.bodySmall,
+              {
+                color: colors.inkMuted,
+                marginTop: 14,
+                textAlign: 'center',
+              },
+            ]}
+          >
+            Token sesi disimpan terenkripsi menggunakan Secure Store.
+          </Text>
         </>
       )}
     </PaperCard>
@@ -461,3 +400,34 @@ export default function LoginScreen() {
     </PageContent>
   );
 }
+
+const styles = StyleSheet.create({
+  googleBtn: {
+    minHeight: AppLayout.fieldHeight + 4,
+    borderRadius: AppLayout.controlRadius,
+    borderWidth: 1.5,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  googleBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleGlyph: {
+    fontFamily: AppFonts.sans,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  googleLabel: {
+    fontFamily: AppFonts.sans,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

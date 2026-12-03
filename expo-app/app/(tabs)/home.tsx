@@ -32,18 +32,25 @@ import {
   formatMinutesDuration,
   minutesBetween,
 } from '../../src/planner/time';
+import { useAuth } from '../../src/state/AuthContext';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { computeRelativeDeadlineBadge } from '../../src/state/plannerHelpers';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppFonts, AppLayout } from '../../src/theme/tokens';
 
 export default function HomeScreen() {
+  const auth = useAuth();
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
   const { showToast } = useToast();
   const isDesktop = useIsDesktopWeb();
   const [refreshing, setRefreshing] = useState(false);
+
+  const firstName =
+    auth.userName?.trim().split(/\s+/)[0] ||
+    auth.email?.split('@')[0] ||
+    null;
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -102,21 +109,29 @@ export default function HomeScreen() {
             ? started
               ? 'SESI SEDANG BERLANGSUNG'
               : 'SESI BERIKUTNYA'
-            : 'RINGKASAN FOKUS'
+            : auth.isDemo
+              ? 'MODE DEMO LOKAL'
+              : firstName
+                ? `HALO, ${firstName.toUpperCase()}`
+                : 'RINGKASAN FOKUS'
         }
         icon={nextSession ? 'clock' : 'calendar'}
         title={
           nextSession
             ? (nextTask?.title ?? nextSession.taskId)
             : active.length === 0
-              ? 'Semua tugas terkendali.'
+              ? !auth.isDemo && tasks.length === 0 && firstName
+                ? `Selamat datang, ${firstName}.`
+                : 'Semua tugas terkendali.'
               : `${active.length} tugas aktif`
         }
         description={
           nextSession
             ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB (${minutesBetween(nextSession.startsAt, nextSession.endsAt)} menit)`
             : active.length === 0
-              ? 'Tambahkan tugas atau atur rentang belajar untuk menyusun jadwal 14 hari.'
+              ? !auth.isDemo && tasks.length === 0
+                ? 'Akun Anda siap digunakan. Tambahkan tugas pertama dan atur rentang belajar Anda.'
+                : 'Tambahkan tugas atau atur rentang belajar untuk menyusun jadwal 14 hari.'
               : `Total ${formatMinutesDuration(totalRemaining)} sisa pengerjaan. Hitung pratinjau di Jadwal untuk menyusun sesi.`
         }
         footer={
@@ -719,8 +734,14 @@ export default function HomeScreen() {
       <OfflineBanner />
       {isDesktop ? (
         <PageHeading
-          title="Ringkasan"
-          subtitle={`${todayLabel} · Waktu Indonesia Barat (WIB)`}
+          title={
+            !auth.isDemo && firstName ? `Ringkasan · ${firstName}` : 'Ringkasan'
+          }
+          subtitle={
+            auth.isDemo
+              ? `${todayLabel} · Data Demo Lokal`
+              : `${todayLabel} · ${auth.email ?? 'Akun terhubung (WIB)'}`
+          }
         />
       ) : null}
       {planner.isPending && tasks.length === 0 ? (

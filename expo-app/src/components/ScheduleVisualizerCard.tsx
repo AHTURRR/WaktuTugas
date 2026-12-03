@@ -1,21 +1,49 @@
-import React, { useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View, ViewStyle } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { DesignIcon } from './DesignIcon';
-import { Divider, PaperCard, SectionHeader, StatusBadge, uiTextStyles } from './ui';
 import {
+  PaperCard,
+  SectionHeader,
+  StatusBadge,
+  uiTextStyles,
+  useIsDesktopWeb,
+} from './ui';
+import {
+  TimelineBlock,
   TimelineBlockKind,
   buildScheduleTimeline,
 } from '../planner/scheduleVisualizer';
 import {
+  MONTHS_LONG_ID,
   WEEKDAYS_SHORT_ID,
   clockLabel,
   fullShortDayLabel,
   toWibParts,
+  wibDateKey,
+  wibDateToUtc,
 } from '../planner/time';
 import { usePlanner } from '../state/PlannerContext';
 import { useAppTheme } from '../theme/ThemeContext';
-import { AppLayout } from '../theme/tokens';
+import { AppFonts, AppLayout } from '../theme/tokens';
+
+type CalendarMode = 'day' | 'week' | 'month';
+
+const HOUR_HEIGHT = 56;
+const TIME_GUTTER_WIDTH = 50;
+
+function minuteOfDayWib(date: Date): number {
+  const p = toWibParts(date);
+  return p.hour * 60 + p.minute;
+}
 
 export function ScheduleVisualizerCard({
   usePreview = false,
@@ -25,15 +53,13 @@ export function ScheduleVisualizerCard({
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const stripRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const stripOffsetRef = useRef(0);
+  const isDesktop = useIsDesktopWeb();
 
-  const scrollStripBy = (delta: number) => {
-    const next = Math.max(0, stripOffsetRef.current + delta);
-    stripOffsetRef.current = next;
-    stripRef.current?.scrollTo({ x: next, animated: true });
-  };
+  const [mode, setMode] = useState<CalendarMode>(isDesktop ? 'week' : 'day');
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [weekPage, setWeekPage] = useState<0 | 1>(0);
+  const [monthOffset, setMonthOffset] = useState(0);
+  const stripRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   const model = buildScheduleTimeline({
     snapshot: planner.snapshot,
@@ -43,369 +69,806 @@ export function ScheduleVisualizerCard({
 
   const safeIndex = Math.min(model.days.length - 1, Math.max(0, selectedIndex));
   const selectedDay = model.days[safeIndex];
-  const sessionBlocks = selectedDay.blocks.filter(
-    (b) => b.kind !== 'freeWindow',
-  );
-  const freeBlocks = selectedDay.blocks.filter((b) => b.kind === 'freeWindow');
+  const todayKey = wibDateKey(planner.now);
+  const nowMinute = minuteOfDayWib(planner.now);
 
-  const kindColor = (kind: TimelineBlockKind): [string, string] => {
+  const todayParts = toWibParts(planner.now);
+
+  // Build Month Grid (Monday-start, 5 or 6 weeks)
+  const monthModel = useMemo(() => {
+    const firstUtc = wibDateToUtc(
+      todayParts.year,
+      todayParts.month + monthOffset,
+      1,
+    );
+    const fp = toWibParts(firstUtc);
+    const leadingDays = fp.weekday - 1; // 0 (Mon) .. 6 (Sun)
+    const nextMonthUtc = wibDateToUtc(fp.year, fp.month + 1, 1);
+    const daysInMonth = Math.round(
+      (nextMonthUtc.getTime() - firstUtc.getTime()) / (24 * 60 * 60 * 1000),
+    );
+    const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+    const dayMap = new Map(model.days.map((d, idx) => [d.dateKey, { day: d, idx }]));
+
+    const cells = Array.from({ length: totalCells }, (_, i) => {
+      const cellUtc = wibDateToUtc(fp.year, fp.month, 1 - leadingDays + i);
+      const cp = toWibParts(cellUtc);
+      const key = wibDateKey(cellUtc);
+      const match = dayMap.get(key);
+      return {
+        dateUtc: cellUtc,
+        dateKey: key,
+        dayNum: cp.day,
+        inCurrentMonth: cp.month === fp.month && cp.year === fp.year,
+        summary: match?.day ?? null,
+        horizonIndex: match?.idx ?? null,
+      };
+    });
+
+    const weeks: (typeof cells)[] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7));
+    }
+
+    return {
+      title: `${MONTHS_LONG_ID[fp.month - 1]} ${fp.year}`,
+      weeks,
+    };
+  }, [model.days, monthOffset, todayParts.month, todayParts.year]);
+
+  const visibleDays = useMemo(() => {
+    if (mode === 'day') return [selectedDay];
+    const start = weekPage * 7;
+    return model.days.slice(start, start + 7);
+  }, [mode, model.days, selectedDay, weekPage]);
+
+  // Determine compact hour range covering all visible blocks (min 07:00 - 22:00)
+  const { startHour, endHour } = useMemo(() => {
+    let minH = 7;
+    let maxH = 22;
+    for (const d of visibleDays) {
+      for (const b of d.blocks) {
+        const sH = Math.floor(minuteOfDayWib(b.startsAt) / 60);
+        const eH = Math.ceil(minuteOfDayWib(b.endsAt) / 60);
+        if (sH < minH) minH = Math.max(0, sH);
+        if (eH > maxH) maxH = Math.min(24, eH);
+      }
+    }
+    return { startHour: minH, endHour: Math.max(minH + 4, maxH) };
+  }, [visibleDays]);
+
+  const hours = useMemo(
+    () =>
+      Array.from(
+        { length: endHour - startHour + 1 },
+        (_, i) => startHour + i,
+      ),
+    [endHour, startHour],
+  );
+
+  const gridHeight = (endHour - startHour) * HOUR_HEIGHT;
+
+  const blockTheme = (
+    kind: TimelineBlockKind,
+  ): { bg: string; fg: string; accent: string } => {
     switch (kind) {
       case 'completedSession':
-        return [colors.successBg, colors.successInk];
+        return {
+          bg: colors.successBg,
+          fg: colors.successInk,
+          accent: colors.successInk,
+        };
       case 'missedSession':
-        return [colors.dangerBg, colors.dangerInk];
+        return {
+          bg: colors.dangerBg,
+          fg: colors.dangerInk,
+          accent: colors.dangerInk,
+        };
       case 'proposedSession':
-        return [colors.primarySoft, colors.onPrimarySoft];
+        return {
+          bg: colors.primarySoft,
+          fg: colors.onPrimarySoft,
+          accent: colors.accent,
+        };
+      case 'plannedSession':
+        return {
+          bg: colors.infoBg,
+          fg: colors.infoInk,
+          accent: colors.primary,
+        };
       default:
-        return [colors.infoBg, colors.infoInk];
+        return {
+          bg: `${colors.primarySoft}88`,
+          fg: colors.onPrimarySoft,
+          accent: colors.outline,
+        };
     }
+  };
+
+  const renderBlock = (block: TimelineBlock, idx: number) => {
+    const startMin = minuteOfDayWib(block.startsAt);
+    const endMin = Math.max(startMin + 15, minuteOfDayWib(block.endsAt));
+    const top = ((startMin - startHour * 60) / 60) * HOUR_HEIGHT;
+    const height = Math.max(24, ((endMin - startMin) / 60) * HOUR_HEIGHT);
+    const theme = blockTheme(block.kind);
+    const isFree = block.kind === 'freeWindow';
+
+    if (isFree) {
+      return (
+        <View
+          key={`free-${idx}-${startMin}`}
+          pointerEvents="none"
+          style={[
+            styles.freeBlock,
+            {
+              top,
+              height,
+              backgroundColor: theme.bg,
+              borderColor: `${colors.primary}38`,
+            },
+          ]}
+        >
+          {height >= 30 && mode === 'day' ? (
+            <Text
+              numberOfLines={1}
+              style={[styles.freeLabel, { color: colors.inkMuted }]}
+            >
+              Slot luang · {block.minutes}m
+            </Text>
+          ) : null}
+        </View>
+      );
+    }
+
+    return (
+      <Pressable
+        key={`sess-${block.sessionId ?? idx}-${startMin}`}
+        disabled={!block.sessionId}
+        onPress={() => {
+          if (block.sessionId) router.push(`/session/${block.sessionId}`);
+        }}
+        accessibilityRole={block.sessionId ? 'button' : 'none'}
+        accessibilityLabel={`${block.label}, ${clockLabel(block.startsAt)} sampai ${clockLabel(block.endsAt)} WIB`}
+        style={({ pressed }) => [
+          styles.eventBlock,
+          {
+            top: top + 1,
+            height: Math.max(22, height - 2),
+            backgroundColor: theme.bg,
+            borderLeftColor: theme.accent,
+            borderColor: `${theme.accent}33`,
+            opacity: pressed && block.sessionId ? 0.8 : 1,
+          },
+          block.sessionId && Platform.OS === 'web'
+            ? ({ cursor: 'pointer' } as ViewStyle)
+            : null,
+        ]}
+      >
+        <Text
+          numberOfLines={height >= 44 ? 2 : 1}
+          style={[styles.eventTitle, { color: colors.ink }]}
+        >
+          {block.label}
+        </Text>
+        {height >= 36 ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.eventTime, { color: theme.fg }]}
+          >
+            {clockLabel(block.startsAt)}–{clockLabel(block.endsAt)}
+          </Text>
+        ) : null}
+      </Pressable>
+    );
   };
 
   return (
     <PaperCard>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 8,
-        }}
-      >
+      {/* Header + Utilization Badge */}
+      <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <SectionHeader
-            title={
-              usePreview
-                ? 'Visualisasi pratinjau 14 hari'
-                : 'Visualisasi jadwal 14 hari'
-            }
-            subtitle={`Alokasi ${model.totalAllocatedMinutes} mnt dari ${model.totalAvailableMinutes} mnt kapasitas bersih.`}
+            title={usePreview ? 'Kalender pratinjau' : 'Kalender belajar'}
+            subtitle={`${model.totalAllocatedMinutes} mnt terjadwal · ${model.totalAvailableMinutes} mnt kapasitas`}
           />
         </View>
         <StatusBadge
           label={
             model.totalShortfallMinutes > 0
-              ? `Kurang ${model.totalShortfallMinutes} mnt`
+              ? `Kurang ${model.totalShortfallMinutes}m`
               : `${Math.round(model.utilizationRatio * 100)}% terisi`
           }
-          tone={model.totalShortfallMinutes > 0 ? 'warning' : 'info'}
+          tone={model.totalShortfallMinutes > 0 ? 'warning' : 'success'}
           icon={model.totalShortfallMinutes > 0 ? 'alertCircle' : 'calendar'}
         />
       </View>
 
-      <View
-        style={{
-          height: 10,
-          borderRadius: 999,
-          backgroundColor: colors.surfaceMuted,
-          borderWidth: 1,
-          borderColor: colors.border,
-          overflow: 'hidden',
-        }}
-      >
+      {/* Google Calendar Toolbar: Day / Week Switcher + Period Navigator */}
+      <View style={styles.toolbar}>
         <View
-          style={{
-            height: '100%',
-            width: `${Math.round(model.utilizationRatio * 100)}%`,
-            backgroundColor:
-              model.totalShortfallMinutes > 0
-                ? colors.warningInk
-                : colors.primary,
-            borderRadius: 999,
-          }}
-        />
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 12,
-          marginTop: 8,
-          marginBottom: AppLayout.space16,
-        }}
-      >
-        <LegendDot
-          color={colors.primary}
-          label={`Terjadwal (${model.totalAllocatedMinutes} mnt)`}
-        />
-        <LegendDot
-          color={colors.surfaceMuted}
-          borderColor={colors.outline}
-          label={`Sisa luang (${model.totalFreeRemainingMinutes} mnt)`}
-        />
-        {model.totalShortfallMinutes > 0 ? (
-          <LegendDot
-            color={colors.warningInk}
-            label={`Kurang (${model.totalShortfallMinutes} mnt)`}
-          />
-        ) : null}
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 8,
-        }}
-      >
-        <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
-          Pilih hari (14 hari ke depan)
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Pressable
-            onPress={() => scrollStripBy(-220)}
-            accessibilityRole="button"
-            accessibilityLabel="Geser kalender ke kiri"
-            style={({ pressed }) => [
-              {
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: pressed ? colors.primarySoft : colors.surfaceMuted,
-                borderWidth: 1,
-                borderColor: colors.border,
-              },
-              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-            ]}
-          >
-            <DesignIcon name="chevronLeft" size={16} color={colors.inkSecondary} />
-          </Pressable>
-          <Pressable
-            onPress={() => scrollStripBy(220)}
-            accessibilityRole="button"
-            accessibilityLabel="Geser kalender ke kanan"
-            style={({ pressed }) => [
-              {
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: pressed ? colors.primarySoft : colors.surfaceMuted,
-                borderWidth: 1,
-                borderColor: colors.border,
-              },
-              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-            ]}
-          >
-            <DesignIcon name="chevronRight" size={16} color={colors.inkSecondary} />
-          </Pressable>
-        </View>
-      </View>
-
-      <ScrollView
-        ref={stripRef}
-        horizontal
-        onScroll={(e) => {
-          stripOffsetRef.current = e.nativeEvent.contentOffset.x;
-        }}
-        scrollEventThrottle={32}
-        showsHorizontalScrollIndicator={Platform.OS === 'web'}
-        contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingBottom: 6 }}
-      >
-        {model.days.map((day, idx) => {
-          const p = toWibParts(day.dateUtc);
-          const isSelected = idx === safeIndex;
-          const barHeight = Math.max(
-            day.allocatedMinutes > 0 ? 6 : 0,
-            Math.round(day.utilizationRatio * 34),
-          );
-          return (
-            <Pressable
-              key={day.dateKey}
-              onPress={() => setSelectedIndex(idx)}
-              style={{
-                width: 52,
-                paddingVertical: 8,
-                paddingHorizontal: 6,
-                borderRadius: 14,
-                alignItems: 'center',
-                backgroundColor: isSelected
-                  ? colors.primarySoft
-                  : colors.surfaceMuted,
-                borderWidth: isSelected ? 1.5 : 1,
-                borderColor: isSelected ? colors.primary : colors.border,
-              }}
-            >
-              <Text
-                style={[
-                  uiTextStyles.bodySmall,
-                  {
-                    color: isSelected ? colors.primary : colors.inkSecondary,
-                    fontWeight: '700',
-                  },
-                ]}
-              >
-                {WEEKDAYS_SHORT_ID[p.weekday - 1]}
-              </Text>
-              <Text
-                style={[
-                  uiTextStyles.titleMedium,
-                  { color: isSelected ? colors.primary : colors.ink },
-                ]}
-              >
-                {p.day}
-              </Text>
-              <View
-                style={{
-                  width: 10,
-                  height: 36,
-                  borderRadius: 999,
-                  backgroundColor: colors.canvas,
-                  justifyContent: 'flex-end',
-                  overflow: 'hidden',
-                  marginTop: 6,
-                }}
-              >
-                <View
-                  style={{
-                    width: '100%',
-                    height: barHeight,
-                    backgroundColor: colors.primary,
-                    borderRadius: 999,
-                  }}
-                />
-              </View>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  marginTop: 5,
-                  backgroundColor:
-                    day.deadlines.length > 0
-                      ? colors.warningInk
-                      : 'transparent',
-                }}
-              />
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <Divider />
-
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 8,
-        }}
-      >
-        <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
-          {fullShortDayLabel(selectedDay.dateUtc)}
-        </Text>
-        <Text style={[uiTextStyles.mono, { color: colors.inkSecondary }]}>
-          {selectedDay.allocatedMinutes}/{selectedDay.availableMinutes} mnt
-        </Text>
-      </View>
-
-      {selectedDay.deadlines.map((task) => (
-        <View
-          key={task.id}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: colors.warningBg,
-            borderRadius: 10,
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            marginBottom: 8,
-          }}
+          style={[
+            styles.modeSwitch,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+            },
+          ]}
         >
-          <DesignIcon name="alertCircle" size={15} color={colors.warningInk} />
-          <Text
-            style={[
-              uiTextStyles.bodySmall,
-              {
-                color: colors.warningInk,
-                fontWeight: '700',
-                marginLeft: 8,
-                flex: 1,
-              },
-            ]}
-          >
-            Tenggat · {task.title} ({clockLabel(task.deadlineAt)} WIB)
-          </Text>
-        </View>
-      ))}
-
-      {sessionBlocks.length === 0 && freeBlocks.length === 0 ? (
-        <Text style={[uiTextStyles.bodySmall, { color: colors.inkSecondary }]}>
-          Tidak ada rentang waktu belajar atau sesi pada hari ini.
-        </Text>
-      ) : (
-        <>
-          {sessionBlocks.map((block, i) => {
-            const [bg, fg] = kindColor(block.kind);
+          {(
+            [
+              { key: 'day', label: 'Hari' },
+              { key: 'week', label: 'Minggu' },
+              { key: 'month', label: 'Bulan' },
+            ] as const
+          ).map((opt) => {
+            const active = mode === opt.key;
             return (
               <Pressable
-                key={`${block.startsAt.toISOString()}-${i}`}
-                disabled={!block.sessionId}
-                onPress={() => {
-                  if (block.sessionId) {
-                    router.push(`/session/${block.sessionId}`);
-                  }
-                }}
-                style={{
-                  backgroundColor: bg,
-                  borderRadius: 12,
-                  padding: 10,
-                  marginBottom: 8,
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
+                key={opt.key}
+                onPress={() => setMode(opt.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.modeBtn,
+                  active && { backgroundColor: colors.surface },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
               >
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text
-                    style={[
-                      uiTextStyles.mono,
-                      { color: fg, fontSize: 12 },
-                    ]}
-                  >
-                    {clockLabel(block.startsAt)}–{clockLabel(block.endsAt)} WIB
-                  </Text>
-                  <Text
-                    style={[
-                      uiTextStyles.bodyMedium,
-                      { color: colors.ink, fontWeight: '700', marginTop: 2 },
-                    ]}
-                  >
-                    {block.label}
-                  </Text>
-                </View>
                 <Text
                   style={[
-                    uiTextStyles.bodySmall,
-                    { color: fg, fontWeight: '700' },
+                    styles.modeText,
+                    { color: active ? colors.ink : colors.inkMuted },
                   ]}
                 >
-                  {block.minutes} mnt
+                  {opt.label}
                 </Text>
               </Pressable>
             );
           })}
-          {freeBlocks.length > 0 ? (
-            <Text
+        </View>
+
+        <View style={styles.navControls}>
+          <Pressable
+            onPress={() => {
+              setSelectedIndex(0);
+              setWeekPage(0);
+              setMonthOffset(0);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Ke hari ini"
+            style={[
+              styles.todayBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+              Platform.OS === 'web'
+                ? ({ cursor: 'pointer' } as ViewStyle)
+                : null,
+            ]}
+          >
+            <Text style={[styles.todayText, { color: colors.ink }]}>
+              Hari ini
+            </Text>
+          </Pressable>
+          {mode === 'week' || mode === 'month' ? (
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              <Pressable
+                onPress={() =>
+                  mode === 'week'
+                    ? setWeekPage(0)
+                    : setMonthOffset((m) => m - 1)
+                }
+                disabled={mode === 'week' && weekPage === 0}
+                accessibilityRole="button"
+                accessibilityLabel={mode === 'week' ? 'Minggu 1' : 'Bulan sebelumnya'}
+                style={[
+                  styles.arrowBtn,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                    opacity: mode === 'week' && weekPage === 0 ? 0.4 : 1,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon
+                  name="chevronLeft"
+                  size={16}
+                  color={colors.inkSecondary}
+                />
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  mode === 'week'
+                    ? setWeekPage(1)
+                    : setMonthOffset((m) => m + 1)
+                }
+                disabled={mode === 'week' && weekPage === 1}
+                accessibilityRole="button"
+                accessibilityLabel={mode === 'week' ? 'Minggu 2' : 'Bulan berikutnya'}
+                style={[
+                  styles.arrowBtn,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                    opacity: mode === 'week' && weekPage === 1 ? 0.4 : 1,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon
+                  name="chevronRight"
+                  size={16}
+                  color={colors.inkSecondary}
+                />
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Day Picker Strip (for Day mode) */}
+      {mode === 'day' ? (
+        <ScrollView
+          ref={stripRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, paddingBottom: 12 }}
+        >
+          {model.days.map((day, idx) => {
+            const p = toWibParts(day.dateUtc);
+            const isSelected = idx === safeIndex;
+            const isToday = day.dateKey === todayKey;
+            return (
+              <Pressable
+                key={day.dateKey}
+                onPress={() => setSelectedIndex(idx)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                style={[
+                  styles.dayPill,
+                  {
+                    backgroundColor: isSelected
+                      ? colors.primary
+                      : colors.surfaceMuted,
+                    borderColor: isSelected
+                      ? colors.primary
+                      : isToday
+                        ? colors.focus
+                        : colors.border,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dayPillWeek,
+                    { color: isSelected ? colors.onPrimary : colors.inkMuted },
+                  ]}
+                >
+                  {WEEKDAYS_SHORT_ID[p.weekday - 1]}
+                </Text>
+                <Text
+                  style={[
+                    styles.dayPillNum,
+                    { color: isSelected ? colors.onPrimary : colors.ink },
+                  ]}
+                >
+                  {p.day}
+                </Text>
+                <View
+                  style={[
+                    styles.dayDot,
+                    {
+                      backgroundColor:
+                        day.deadlines.length > 0
+                          ? colors.pastelAmberFg
+                          : day.sessionCount > 0
+                            ? isSelected
+                              ? colors.onPrimary
+                              : colors.primary
+                            : 'transparent',
+                    },
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {/* Google Calendar Month View OR Day/Week Time-Grid */}
+      {mode === 'month' ? (
+        <View>
+          <View style={styles.monthHeaderRow}>
+            <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
+              {monthModel.title}
+            </Text>
+            <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
+              Ketuk tanggal untuk lihat jam
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.monthGrid,
+              { borderColor: colors.border },
+            ]}
+          >
+            {/* Weekday Names */}
+            <View
               style={[
-                uiTextStyles.bodySmall,
-                { color: colors.inkSecondary, marginTop: 4 },
+                styles.monthWeekHeader,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderBottomColor: colors.border,
+                },
               ]}
             >
-              Slot luang bersih:{' '}
-              {freeBlocks
-                .map((b) => `${clockLabel(b.startsAt)}–${clockLabel(b.endsAt)}`)
-                .join(', ')}{' '}
-              WIB
-            </Text>
-          ) : null}
-        </>
+              {WEEKDAYS_SHORT_ID.map((w) => (
+                <View key={w} style={styles.monthWeekCell}>
+                  <Text style={[styles.calWeekday, { color: colors.inkMuted }]}>
+                    {w}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Weeks Rows */}
+            {monthModel.weeks.map((week, wIdx) => (
+              <View
+                key={`wk-${wIdx}`}
+                style={[
+                  styles.monthRow,
+                  wIdx < monthModel.weeks.length - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
+                  },
+                ]}
+              >
+                {week.map((cell, cIdx) => {
+                  const isToday = cell.dateKey === todayKey;
+                  const isSelected =
+                    cell.horizonIndex !== null &&
+                    cell.horizonIndex === safeIndex;
+                  const sessions =
+                    cell.summary?.blocks.filter(
+                      (b) => b.kind !== 'freeWindow',
+                    ) ?? [];
+                  const deadlines = cell.summary?.deadlines ?? [];
+                  const inHorizon = cell.horizonIndex !== null;
+
+                  return (
+                    <Pressable
+                      key={cell.dateKey}
+                      disabled={!inHorizon}
+                      onPress={() => {
+                        if (cell.horizonIndex !== null) {
+                          setSelectedIndex(cell.horizonIndex);
+                          setMode('day');
+                        }
+                      }}
+                      accessibilityRole={inHorizon ? 'button' : 'none'}
+                      accessibilityLabel={
+                        inHorizon
+                          ? `Tanggal ${cell.dayNum}, ${sessions.length} sesi`
+                          : `Tanggal ${cell.dayNum}`
+                      }
+                      style={[
+                        styles.monthCell,
+                        {
+                          minHeight: isDesktop ? 92 : 64,
+                          backgroundColor: isSelected
+                            ? `${colors.primarySoft}66`
+                            : inHorizon
+                              ? colors.surface
+                              : `${colors.surfaceMuted}55`,
+                          borderLeftWidth: cIdx > 0 ? 1 : 0,
+                          borderLeftColor: colors.border,
+                        },
+                        inHorizon && Platform.OS === 'web'
+                          ? ({ cursor: 'pointer' } as ViewStyle)
+                          : null,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.monthDayBadge,
+                          isToday && { backgroundColor: colors.primary },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.monthDayNum,
+                            {
+                              color: isToday
+                                ? colors.onPrimary
+                                : cell.inCurrentMonth
+                                  ? colors.ink
+                                  : colors.inkMuted,
+                              opacity: cell.inCurrentMonth ? 1 : 0.45,
+                            },
+                          ]}
+                        >
+                          {cell.dayNum}
+                        </Text>
+                      </View>
+
+                      {deadlines.slice(0, 1).map((t) => (
+                        <View
+                          key={t.id}
+                          style={[
+                            styles.monthEventPill,
+                            { backgroundColor: colors.warningBg },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.monthEventText,
+                              { color: colors.warningInk },
+                            ]}
+                          >
+                            {isDesktop ? `DL: ${t.title}` : 'Tenggat'}
+                          </Text>
+                        </View>
+                      ))}
+
+                      {sessions.slice(0, isDesktop ? 2 : 1).map((b, bIdx) => {
+                        const theme = blockTheme(b.kind);
+                        return (
+                          <View
+                            key={`${b.startsAt.toISOString()}-${bIdx}`}
+                            style={[
+                              styles.monthEventPill,
+                              {
+                                backgroundColor: theme.bg,
+                                borderLeftWidth: 2,
+                                borderLeftColor: theme.accent,
+                              },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.monthEventText,
+                                { color: theme.fg },
+                              ]}
+                            >
+                              {isDesktop
+                                ? `${clockLabel(b.startsAt)} ${b.label}`
+                                : `${sessions.length} sesi`}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                      {isDesktop && sessions.length > 2 ? (
+                        <Text
+                          style={[
+                            styles.monthMoreText,
+                            { color: colors.inkMuted },
+                          ]}
+                        >
+                          +{sessions.length - 2} lagi
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <ScrollView
+          horizontal={mode === 'week' && !isDesktop}
+          showsHorizontalScrollIndicator={Platform.OS === 'web'}
+        >
+        <View
+          style={{
+            minWidth: mode === 'week' && !isDesktop ? 640 : '100%',
+            flex: 1,
+          }}
+        >
+          {/* Sticky Day Column Headers + All-Day Deadline Pills */}
+          <View
+            style={[
+              styles.calHeaderRow,
+              { borderBottomColor: colors.border },
+            ]}
+          >
+            <View style={{ width: TIME_GUTTER_WIDTH, alignItems: 'center' }}>
+              <Text style={[styles.tzLabel, { color: colors.inkMuted }]}>
+                WIB
+              </Text>
+            </View>
+            {visibleDays.map((day) => {
+              const p = toWibParts(day.dateUtc);
+              const isToday = day.dateKey === todayKey;
+              return (
+                <Pressable
+                  key={day.dateKey}
+                  onPress={() => {
+                    const idx = model.days.findIndex(
+                      (d) => d.dateKey === day.dateKey,
+                    );
+                    if (idx >= 0) {
+                      setSelectedIndex(idx);
+                      if (mode === 'week') setMode('day');
+                    }
+                  }}
+                  style={[
+                    styles.calDayHeader,
+                    { borderLeftColor: colors.border },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.calWeekday,
+                      { color: isToday ? colors.primary : colors.inkMuted },
+                    ]}
+                  >
+                    {mode === 'day'
+                      ? fullShortDayLabel(day.dateUtc)
+                      : WEEKDAYS_SHORT_ID[p.weekday - 1]}
+                  </Text>
+                  <View
+                    style={[
+                      styles.calDateBadge,
+                      isToday && { backgroundColor: colors.primary },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calDateNum,
+                        { color: isToday ? colors.onPrimary : colors.ink },
+                      ]}
+                    >
+                      {p.day}
+                    </Text>
+                  </View>
+                  {day.deadlines.slice(0, 2).map((t) => (
+                    <View
+                      key={t.id}
+                      style={[
+                        styles.deadlinePill,
+                        { backgroundColor: colors.warningBg },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.deadlinePillText,
+                          { color: colors.warningInk },
+                        ]}
+                      >
+                        {t.title}
+                      </Text>
+                    </View>
+                  ))}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Time Grid Body */}
+          <View style={[styles.calBody, { height: gridHeight + 16 }]}>
+            {/* Left Time Gutter */}
+            <View style={{ width: TIME_GUTTER_WIDTH }}>
+              {hours.map((h, i) => (
+                <View
+                  key={h}
+                  style={{
+                    position: 'absolute',
+                    top: i * HOUR_HEIGHT - 7,
+                    left: 0,
+                    right: 6,
+                    alignItems: 'flex-end',
+                  }}
+                >
+                  <Text style={[styles.hourLabel, { color: colors.inkMuted }]}>
+                    {String(h).padStart(2, '0')}:00
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Day Columns */}
+            <View style={styles.columnsWrap}>
+              {/* Horizontal Hour Lines */}
+              {hours.map((h, i) => (
+                <View
+                  key={`line-${h}`}
+                  pointerEvents="none"
+                  style={[
+                    styles.hourLine,
+                    {
+                      top: i * HOUR_HEIGHT,
+                      backgroundColor: colors.border,
+                    },
+                  ]}
+                />
+              ))}
+
+              {visibleDays.map((day) => {
+                const isToday = day.dateKey === todayKey;
+                const showNowLine =
+                  isToday &&
+                  nowMinute >= startHour * 60 &&
+                  nowMinute <= endHour * 60;
+                const nowTop =
+                  ((nowMinute - startHour * 60) / 60) * HOUR_HEIGHT;
+
+                return (
+                  <View
+                    key={day.dateKey}
+                    style={[
+                      styles.dayColumn,
+                      {
+                        height: gridHeight,
+                        borderLeftColor: colors.border,
+                      },
+                    ]}
+                  >
+                    {/* Free Windows first, then Session Events on top */}
+                    {day.blocks
+                      .filter((b) => b.kind === 'freeWindow')
+                      .map((b, i) => renderBlock(b, i))}
+                    {day.blocks
+                      .filter((b) => b.kind !== 'freeWindow')
+                      .map((b, i) => renderBlock(b, i))}
+
+                    {showNowLine ? (
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.nowLineWrap,
+                          { top: nowTop },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.nowDot,
+                            { backgroundColor: colors.dangerInk },
+                          ]}
+                        />
+                        <View
+                          style={[
+                            styles.nowLine,
+                            { backgroundColor: colors.dangerInk },
+                          ]}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </ScrollView>
       )}
+
+      {/* Legend */}
+      <View style={styles.legendRow}>
+        <LegendDot color={colors.primary} label="Terjadwal" />
+        <LegendDot color={colors.successInk} label="Selesai" />
+        <LegendDot color={colors.warningInk} label="Tenggat" />
+        <LegendDot
+          color={colors.primarySoft}
+          borderColor={colors.outline}
+          label="Slot luang"
+        />
+      </View>
     </PaperCard>
   );
 }
@@ -439,3 +902,271 @@ function LegendDot({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
+  modeSwitch: {
+    flexDirection: 'row',
+    borderRadius: 11,
+    borderWidth: 1,
+    padding: 3,
+    gap: 2,
+  },
+  modeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  modeText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  navControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  todayBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  todayText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  arrowBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayPill: {
+    width: 48,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  dayPillWeek: {
+    fontFamily: AppFonts.sans,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  dayPillNum: {
+    fontFamily: AppFonts.mono,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  dayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginTop: 2,
+  },
+  calHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+  },
+  tzLabel: {
+    fontFamily: AppFonts.mono,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  calDayHeader: {
+    flex: 1,
+    alignItems: 'center',
+    borderLeftWidth: 1,
+    paddingHorizontal: 4,
+    gap: 3,
+  },
+  calWeekday: {
+    fontFamily: AppFonts.sans,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  calDateBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDateNum: {
+    fontFamily: AppFonts.mono,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  deadlinePill: {
+    width: '100%',
+    borderRadius: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  deadlinePillText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  calBody: {
+    flexDirection: 'row',
+    paddingTop: 8,
+  },
+  hourLabel: {
+    fontFamily: AppFonts.mono,
+    fontSize: 10.5,
+  },
+  columnsWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    position: 'relative',
+  },
+  hourLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+  },
+  dayColumn: {
+    flex: 1,
+    borderLeftWidth: 1,
+    position: 'relative',
+  },
+  freeBlock: {
+    position: 'absolute',
+    left: 2,
+    right: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  freeLabel: {
+    fontFamily: AppFonts.mono,
+    fontSize: 10,
+  },
+  eventBlock: {
+    position: 'absolute',
+    left: 3,
+    right: 3,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderLeftWidth: 3.5,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  eventTitle: {
+    fontFamily: AppFonts.sans,
+    fontSize: 11.5,
+    lineHeight: 14,
+    fontWeight: '700',
+  },
+  eventTime: {
+    fontFamily: AppFonts.mono,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  nowLineWrap: {
+    position: 'absolute',
+    left: -4,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  nowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  nowLine: {
+    flex: 1,
+    height: 2,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 12,
+  },
+  monthHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  monthGrid: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  monthWeekHeader: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    paddingVertical: 6,
+  },
+  monthWeekCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  monthRow: {
+    flexDirection: 'row',
+  },
+  monthCell: {
+    flex: 1,
+    padding: 4,
+    gap: 3,
+    minWidth: 0,
+  },
+  monthDayBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  monthDayNum: {
+    fontFamily: AppFonts.mono,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  monthEventPill: {
+    borderRadius: 5,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  monthEventText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  monthMoreText: {
+    fontFamily: AppFonts.mono,
+    fontSize: 9.5,
+    paddingLeft: 2,
+  },
+});

@@ -8,7 +8,11 @@ import React, {
   useState,
 } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+
+WebBrowser.maybeCompleteAuthSession();
 import { getPlatformLocalCache } from '../data/platformCache';
 import {
   getPlatformSecureStorage,
@@ -31,6 +35,7 @@ export interface AuthContextValue {
   readonly client: SupabaseClient | null;
   clearError: () => void;
   enterDemo: () => void;
+  signInWithGoogle: () => Promise<boolean>;
   signIn: (email: string, password: string) => Promise<boolean>;
   register: (
     name: string,
@@ -45,8 +50,21 @@ export interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const WEB_DEMO_SESSION_KEY = 'waktutugas.demo_tab_active';
 
+function hasPendingOAuthCallbackOnWeb(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    const search = new URLSearchParams(window.location.search);
+    if (search.has('code')) return true;
+    const hash = window.location.hash;
+    return hash.includes('access_token=') || hash.includes('refresh_token=');
+  } catch {
+    return false;
+  }
+}
+
 function readWebDemoFlag(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  if (hasPendingOAuthCallbackOnWeb()) return false;
   try {
     return window.sessionStorage.getItem(WEB_DEMO_SESSION_KEY) === '1';
   } catch {
@@ -168,6 +186,110 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsDemo(true);
     setSignedIn(true);
   }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (!client) {
+      setError('Konfigurasi Supabase Cloud belum diisi.');
+      return false;
+    }
+    setError(null);
+    const storageOk = await verifySecureStorageAccess(secureStorage);
+    if (!storageOk) {
+      storageFailedRef.current = true;
+      setError(
+        'Penyimpanan sesi aman gagal diakses. Masuk dinonaktifkan demi keamanan.',
+      );
+      return false;
+    }
+
+    try {
+      writeWebDemoFlag(false);
+      setIsDemo(false);
+      if (Platform.OS === 'web') {
+        const redirectTo =
+          typeof window !== 'undefined' ? window.location.origin : undefined;
+        const { error: authErr } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo,
+            queryParams: { prompt: 'select_account' },
+          },
+        });
+        if (authErr) {
+          setError(mapAuthErrorMessage(authErr));
+          return false;
+        }
+        return true;
+      }
+
+      const redirectTo = Linking.createURL('auth/callback');
+      const { data, error: authErr } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (authErr || !data?.url) {
+        setError(
+          authErr
+            ? mapAuthErrorMessage(authErr)
+            : 'Gagal memulai autentikasi Google.',
+        );
+        return false;
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type !== 'success' || !result.url) {
+        if (result.type === 'cancel' || result.type === 'dismiss') {
+          setError('Masuk dengan Google dibatalkan.');
+        } else {
+          setError('Autentikasi Google tidak selesai.');
+        }
+        return false;
+      }
+
+      const parsed = new URL(result.url);
+      const code = parsed.searchParams.get('code');
+      if (code) {
+        const { data: exchanged, error: exErr } =
+          await client.auth.exchangeCodeForSession(code);
+        if (exErr) {
+          setError(mapAuthErrorMessage(exErr));
+          return false;
+        }
+        setIsDemo(false);
+        applySession(exchanged.session ?? null);
+        return true;
+      }
+
+      const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+      if (accessToken && refreshToken) {
+        const { data: setData, error: setErr } = await client.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (setErr) {
+          setError(mapAuthErrorMessage(setErr));
+          return false;
+        }
+        setIsDemo(false);
+        applySession(setData.session ?? null);
+        return true;
+      }
+
+      setError('Token sesi Google tidak ditemukan pada respons.');
+      return false;
+    } catch {
+      setError(
+        'Layanan Google atau Supabase belum dapat dihubungi. Periksa koneksi lalu coba lagi.',
+      );
+      return false;
+    }
+  }, [client, secureStorage, applySession]);
 
   const signIn = useCallback(
     async (emailInput: string, passwordInput: string): Promise<boolean> => {
@@ -305,8 +427,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const userName = useMemo(() => {
     if (isDemo) return null;
-    const raw = session?.user?.user_metadata?.full_name;
-    return typeof raw === 'string' && raw.trim().length > 0 ? raw : null;
+    const meta = session?.user?.user_metadata;
+    const raw =
+      (typeof meta?.full_name === 'string' && meta.full_name.trim()) ||
+      (typeof meta?.name === 'string' && meta.name.trim()) ||
+      null;
+    if (raw) return raw;
+    const emailPrefix = session?.user?.email?.split('@')[0]?.trim();
+    return emailPrefix && emailPrefix.length > 0 ? emailPrefix : null;
   }, [isDemo, session]);
 
   const value = useMemo<AuthContextValue>(
@@ -323,6 +451,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       client,
       clearError,
       enterDemo,
+      signInWithGoogle,
       signIn,
       register,
       resendConfirmation,
@@ -339,6 +468,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       error,
       clearError,
       enterDemo,
+      signInWithGoogle,
       signIn,
       register,
       resendConfirmation,
