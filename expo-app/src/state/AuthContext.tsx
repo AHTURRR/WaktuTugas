@@ -53,9 +53,30 @@ export interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const WEB_DEMO_SESSION_KEY = 'waktutugas.demo_tab_active';
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const GOOGLE_CALENDAR_PENDING_KEY = 'waktutugas.google_calendar_pending';
 
 function googleCalendarTokenKey(userId: string): string {
   return `waktutugas.google_calendar_token.${userId}`;
+}
+
+function readPendingCalendarConnect(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(GOOGLE_CALENDAR_PENDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writePendingCalendarConnect(active: boolean): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    if (active) {
+      window.sessionStorage.setItem(GOOGLE_CALENDAR_PENDING_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(GOOGLE_CALENDAR_PENDING_KEY);
+    }
+  } catch {}
 }
 
 function hasPendingOAuthCallbackOnWeb(): boolean {
@@ -122,15 +143,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const storageFailedRef = useRef<boolean>(false);
 
+  const pendingCalendarConnectRef = useRef<boolean>(false);
+
   const applySession = useCallback(
-    (next: Session | null) => {
+    (next: Session | null, calendarGranted = false) => {
       setSession(next);
       if (next) {
         writeWebDemoFlag(false);
         setIsDemo(false);
         setSignedIn(true);
         const uid = next.user.id;
-        if (next.provider_token) {
+        const shouldStoreCalendarToken =
+          Boolean(next.provider_token) &&
+          (calendarGranted ||
+            pendingCalendarConnectRef.current ||
+            readPendingCalendarConnect());
+        if (shouldStoreCalendarToken && next.provider_token) {
+          pendingCalendarConnectRef.current = false;
+          writePendingCalendarConnect(false);
           setGoogleCalendarToken(next.provider_token);
           void secureStorage.setItem(
             googleCalendarTokenKey(uid),
@@ -226,7 +256,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const startGoogleOAuth = useCallback(
-    async (opts: { forceConsent?: boolean; webPath?: string } = {}): Promise<boolean> => {
+    async (
+      opts: {
+        includeCalendarScope?: boolean;
+        forceConsent?: boolean;
+        webPath?: string;
+      } = {},
+    ): Promise<boolean> => {
       if (!client) {
         setError('Konfigurasi Supabase Cloud belum diisi.');
         return false;
@@ -241,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
+      const includeCalendar = Boolean(opts.includeCalendarScope);
       const queryParams: Record<string, string> = opts.forceConsent
         ? { prompt: 'consent select_account', access_type: 'offline' }
         : { prompt: 'select_account' };
@@ -248,6 +285,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         writeWebDemoFlag(false);
         setIsDemo(false);
+        pendingCalendarConnectRef.current = includeCalendar;
+        writePendingCalendarConnect(includeCalendar);
+
         if (Platform.OS === 'web') {
           const redirectTo =
             typeof window !== 'undefined'
@@ -257,11 +297,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             provider: 'google',
             options: {
               redirectTo,
-              scopes: GOOGLE_CALENDAR_SCOPE,
+              ...(includeCalendar ? { scopes: GOOGLE_CALENDAR_SCOPE } : {}),
               queryParams,
             },
           });
           if (authErr) {
+            pendingCalendarConnectRef.current = false;
+            writePendingCalendarConnect(false);
             setError(mapAuthErrorMessage(authErr));
             return false;
           }
@@ -274,11 +316,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           options: {
             redirectTo,
             skipBrowserRedirect: true,
-            scopes: GOOGLE_CALENDAR_SCOPE,
+            ...(includeCalendar ? { scopes: GOOGLE_CALENDAR_SCOPE } : {}),
             queryParams,
           },
         });
         if (authErr || !data?.url) {
+          pendingCalendarConnectRef.current = false;
           setError(
             authErr
               ? mapAuthErrorMessage(authErr)
@@ -289,6 +332,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
         if (result.type !== 'success' || !result.url) {
+          pendingCalendarConnectRef.current = false;
           if (result.type === 'cancel' || result.type === 'dismiss') {
             setError('Masuk dengan Google dibatalkan.');
           } else {
@@ -303,11 +347,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const { data: exchanged, error: exErr } =
             await client.auth.exchangeCodeForSession(code);
           if (exErr) {
+            pendingCalendarConnectRef.current = false;
             setError(mapAuthErrorMessage(exErr));
             return false;
           }
           setIsDemo(false);
-          applySession(exchanged.session ?? null);
+          applySession(exchanged.session ?? null, includeCalendar);
           return true;
         }
 
@@ -321,6 +366,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             refresh_token: refreshToken,
           });
           if (setErr) {
+            pendingCalendarConnectRef.current = false;
             setError(mapAuthErrorMessage(setErr));
             return false;
           }
@@ -332,13 +378,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   setData.session.provider_token ?? providerToken ?? undefined,
               }
             : null;
-          applySession(nextSession);
+          applySession(nextSession, includeCalendar);
           return true;
         }
 
+        pendingCalendarConnectRef.current = false;
         setError('Token sesi Google tidak ditemukan pada respons.');
         return false;
       } catch {
+        pendingCalendarConnectRef.current = false;
+        writePendingCalendarConnect(false);
         setError(
           'Layanan Google atau Supabase belum dapat dihubungi. Periksa koneksi lalu coba lagi.',
         );
@@ -349,12 +398,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(
-    () => startGoogleOAuth({ forceConsent: false }),
+    () => startGoogleOAuth({ includeCalendarScope: false, forceConsent: false }),
     [startGoogleOAuth],
   );
 
   const connectGoogleCalendar = useCallback(
-    () => startGoogleOAuth({ forceConsent: true, webPath: '/schedule' }),
+    () =>
+      startGoogleOAuth({
+        includeCalendarScope: true,
+        forceConsent: true,
+        webPath: '/schedule',
+      }),
     [startGoogleOAuth],
   );
 
