@@ -178,8 +178,11 @@ export default function HomeScreen() {
           },
           {
             label: 'Sisa beban',
-            value: formatMinutesDuration(totalRemaining),
-            hint: 'Total beban',
+            value:
+              totalRemaining >= 60
+                ? `${Math.floor(totalRemaining / 60)}j${totalRemaining % 60 > 0 ? ` ${totalRemaining % 60}m` : ''}`
+                : `${totalRemaining}m`,
+            hint: formatMinutesDuration(totalRemaining),
             tone: totalRemaining > 600 ? 'warning' : 'neutral',
             icon: 'clock',
           },

@@ -177,7 +177,7 @@ export default function TaskFormScreen() {
       Math.floor(deadlineMinute / 60),
       deadlineMinute % 60,
     );
-    const ok = await planner.saveTask({
+    const payload = {
       id: isNew ? null : id,
       title: title.trim(),
       course: course.trim().length === 0 ? null : course.trim(),
@@ -187,20 +187,36 @@ export default function TaskFormScreen() {
       notes: notes.trim().length === 0 ? null : notes.trim(),
       referenceUrl:
         referenceUrl.trim().length === 0 ? null : referenceUrl.trim(),
-      expectedRevision: revision,
-    });
+    };
+    const rev = planner.getLatestRevision();
+    let ok = await planner.saveTask({ ...payload, expectedRevision: rev });
+    if (!ok) {
+      const refreshedRev = planner.getLatestRevision();
+      if (refreshedRev !== rev) {
+        ok = await planner.saveTask({
+          ...payload,
+          expectedRevision: refreshedRev,
+        });
+      }
+    }
     if (ok) {
-      router.back();
+      setRevision(planner.getLatestRevision());
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/(tabs)/tasks');
+      }
     }
   };
 
   const handleAddSubtask = async () => {
     if (!existingTask || newSubtaskTitle.trim().length === 0 || locked) return;
+    const rev = planner.getLatestRevision();
     const ok = await planner.saveSubtask({
       taskId: existingTask.id,
       title: newSubtaskTitle.trim(),
       isCompleted: false,
-      expectedRevision: revision,
+      expectedRevision: rev,
     });
     if (ok) {
       setRevision(planner.getLatestRevision());
