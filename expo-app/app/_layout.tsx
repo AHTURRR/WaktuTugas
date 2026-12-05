@@ -24,7 +24,8 @@ function RootNavigator() {
     if (auth.restoring) return;
     const first = segments[0];
     const inLogin = first === 'login';
-    if (!auth.signedIn && !inLogin) {
+    const isPublicPage = first === 'privacy' || first === 'terms';
+    if (!auth.signedIn && !inLogin && !isPublicPage) {
       router.replace('/login');
     } else if (auth.signedIn && inLogin) {
       router.replace('/(tabs)/home');
@@ -114,6 +115,8 @@ function RootNavigator() {
         <Stack.Screen name="schedule/try-prioritize" options={{ title: 'Coba prioritaskan tugas' }} />
         <Stack.Screen name="session/[id]" options={{ title: 'Detail sesi' }} />
         <Stack.Screen name="insights" options={{ title: 'Wawasan belajar' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
+        <Stack.Screen name="terms" options={{ title: 'Ketentuan Layanan' }} />
       </Stack>
     </>
   );
