@@ -1313,7 +1313,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (session.status !== 'planned') {
             throw new Error('Sesi sudah ditutup.');
           }
-          if (session.startsAt.getTime() > now.getTime()) {
+          if (
+            params.status === 'missed' &&
+            session.startsAt.getTime() > now.getTime()
+          ) {
             throw new Error('Sesi belum mulai.');
           }
           requireCondition(
@@ -1563,17 +1566,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     async (sessionId: string): Promise<boolean> => {
       const session = sessionById(sessionId);
       if (!session || session.status !== 'planned') return false;
-      if (session.startsAt.getTime() > getNow().getTime()) {
-        setError('Timer dapat dimulai saat sesi sudah masuk waktunya.');
-        return false;
-      }
       const ok =
         (await timerServiceRef.current?.start(session, userKeyRef.current)) ??
         false;
       setTimerTickVersion((v) => v + 1);
       return ok;
     },
-    [getNow, sessionById, setError],
+    [sessionById],
   );
 
   const pauseSessionTimer = useCallback(async (sessionId: string) => {

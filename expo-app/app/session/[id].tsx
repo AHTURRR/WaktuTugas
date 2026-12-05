@@ -103,9 +103,11 @@ export default function SessionScreen() {
     );
   }
 
-  const canClose =
+  const canComplete = session.status === 'planned';
+  const canMarkMissed =
     session.status === 'planned' &&
     session.startsAt.getTime() <= planner.now.getTime();
+  const canClose = canComplete;
   const offline = planner.isOfflineSnapshot;
   const locked = planner.isPending || offline;
   const dur = minutesBetween(session.startsAt, session.endsAt);
@@ -256,7 +258,7 @@ export default function SessionScreen() {
                 label="Tandai terlewat"
                 icon="skipForward"
                 secondary
-                disabled={!canClose || locked}
+                disabled={!canMarkMissed || locked}
                 onPress={() => void handleRecord('missed')}
               />
             </View>

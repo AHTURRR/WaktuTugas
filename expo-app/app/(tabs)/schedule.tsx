@@ -31,7 +31,7 @@ import {
   isGoogleCalendarImportedActivity,
 } from '../../src/data/googleCalendarSync';
 import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
-import { createActivity, statusLabel } from '../../src/planner/models';
+import { createActivity, createTimeWindow, statusLabel } from '../../src/planner/models';
 import {
   PACING_BALANCED_60_10,
   PACING_DEEP_90_15,
@@ -65,6 +65,52 @@ export default function ScheduleScreen() {
   } | null>(null);
   const [syncingGoogleCalendar, setSyncingGoogleCalendar] = useState(false);
   const [cancelingGoogleCalendar, setCancelingGoogleCalendar] = useState(false);
+  const [quickApplying, setQuickApplying] = useState(false);
+
+  const handleQuickApplyRecommendation = async () => {
+    if (quickApplying || locked || planner.hasStartedPlanned) return;
+    setQuickApplying(true);
+    try {
+      const previewOk = await planner.generatePreview();
+      if (!previewOk) return;
+      const confirmOk = await planner.confirmSchedule();
+      if (confirmOk) {
+        showToast({
+          message: 'Jadwal rekomendasi berhasil diterapkan!',
+          tone: 'success',
+        });
+      }
+    } finally {
+      setQuickApplying(false);
+    }
+  };
+
+  const handleSeedDefaultFreeWindows = async () => {
+    if (quickApplying || locked) return;
+    setQuickApplying(true);
+    try {
+      let added = 0;
+      for (let day = 1; day <= 7; day++) {
+        const rev = planner.getLatestRevision();
+        const win = createTimeWindow({
+          id: `default-tw-${rev + 1}-${day}`,
+          weekday: day,
+          startMinute: 19 * 60,
+          endMinute: 22 * 60,
+        });
+        const ok = await planner.saveWindow(win, { expectedRevision: rev });
+        if (ok) added += 1;
+      }
+      if (added > 0) {
+        showToast({
+          message: 'Jam luang 19.00–22.00 WIB ditambahkan untuk semua hari!',
+          tone: 'success',
+        });
+      }
+    } finally {
+      setQuickApplying(false);
+    }
+  };
 
   const sessions = [...planner.snapshot.sessions].sort(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
@@ -372,15 +418,32 @@ export default function ScheduleScreen() {
                 <PaperCard color={colors.warningBg}>
                   <SectionHeader
                     title="Mesin belum punya slot waktu bersih"
-                    subtitle={`Anda memiliki ${activeTasks.length} tugas aktif dan ${planner.snapshot.activities.length} kegiatan, tetapi slot bersih 14 hari masih 0 menit. Tambahkan Waktu Luang di halaman Waktu agar mesin bisa menyusun rekomendasi jadwal.`}
+                    subtitle={`Anda memiliki ${activeTasks.length} tugas aktif dan ${planner.snapshot.activities.length} kegiatan, tetapi slot bersih 14 hari masih 0 menit. Tambahkan Waktu Luang agar mesin bisa menyusun jadwal otomatis.`}
                   />
-                  <AppButton
-                    label="Atur Waktu Luang"
-                    icon="clock"
-                    secondary
-                    compact
-                    onPress={() => router.push('/(tabs)/time')}
-                  />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <View style={{ flex: 1, minWidth: 160 }}>
+                      <AppButton
+                        label={
+                          quickApplying
+                            ? 'Menambahkan…'
+                            : 'Pakai jam luang 19.00–22.00'
+                        }
+                        icon="clock"
+                        compact
+                        loading={quickApplying}
+                        disabled={locked || quickApplying}
+                        onPress={() => void handleSeedDefaultFreeWindows()}
+                      />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 130 }}>
+                      <AppButton
+                        label="Atur manual"
+                        secondary
+                        compact
+                        onPress={() => router.push('/(tabs)/time')}
+                      />
+                    </View>
+                  </View>
                 </PaperCard>
               ) : liveRecommendation &&
                 liveRecommendation.sessions.length > 0 &&
@@ -390,16 +453,38 @@ export default function ScheduleScreen() {
                     title={`Rekomendasi siap: ${liveRecommendation.sessions.length} sesi (${formatMinutesDuration(liveRecommendedMinutes)})`}
                     subtitle={`Dihitung dari ${activeTasks.length} tugas aktif, ${availableSlots.length} slot bersih (${formatMinutesDuration(availableMinutesTotal)}), dan otomatis menghindari ${planner.snapshot.activities.length} kegiatan Anda.`}
                   />
-                  <AppButton
-                    label="Tinjau & Terapkan Rekomendasi"
-                    icon="checkCircle"
-                    compact
-                    disabled={locked || planner.hasStartedPlanned}
-                    onPress={async () => {
-                      const ok = await planner.generatePreview();
-                      if (ok) router.push('/schedule/preview');
-                    }}
-                  />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <View style={{ flex: 1, minWidth: 150 }}>
+                      <AppButton
+                        label={
+                          quickApplying
+                            ? 'Menerapkan…'
+                            : 'Terapkan langsung'
+                        }
+                        icon="checkCircle"
+                        compact
+                        loading={quickApplying}
+                        disabled={
+                          locked || planner.hasStartedPlanned || quickApplying
+                        }
+                        onPress={() => void handleQuickApplyRecommendation()}
+                      />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 130 }}>
+                      <AppButton
+                        label="Lihat pratinjau"
+                        secondary
+                        compact
+                        disabled={
+                          locked || planner.hasStartedPlanned || quickApplying
+                        }
+                        onPress={async () => {
+                          const ok = await planner.generatePreview();
+                          if (ok) router.push('/schedule/preview');
+                        }}
+                      />
+                    </View>
+                  </View>
                 </PaperCard>
               ) : null}
 
