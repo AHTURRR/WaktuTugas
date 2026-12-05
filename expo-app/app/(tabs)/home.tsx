@@ -230,6 +230,14 @@ export default function HomeScreen() {
               onPress={() => void planner.dismissOnboarding()}
             />
           </View>
+          <View style={{ marginBottom: 10 }}>
+            <AppButton
+              label="Mulai cepat 30 detik"
+              icon="arrowRight"
+              compact
+              onPress={() => router.push('/setup')}
+            />
+          </View>
           <OnboardingStep
             done={hasTasks}
             label="1. Catat tugas kuliah beserta tenggat & estimasi menit"

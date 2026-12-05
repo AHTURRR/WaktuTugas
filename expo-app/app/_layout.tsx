@@ -115,6 +115,7 @@ function RootNavigator() {
         <Stack.Screen name="schedule/try-prioritize" options={{ title: 'Coba prioritaskan tugas' }} />
         <Stack.Screen name="session/[id]" options={{ title: 'Detail sesi' }} />
         <Stack.Screen name="insights" options={{ title: 'Wawasan belajar' }} />
+        <Stack.Screen name="setup" options={{ title: 'Mulai Cepat 30 Detik' }} />
         <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
         <Stack.Screen name="terms" options={{ title: 'Ketentuan Layanan' }} />
       </Stack>

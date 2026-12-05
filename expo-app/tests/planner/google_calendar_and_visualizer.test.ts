@@ -6,6 +6,10 @@ import {
   toGoogleCalendarEventId,
 } from '../../src/data/googleCalendarSync';
 import { predictTrulyFreeSlots } from '../../src/planner/freeSlotPredictor';
+import {
+  buildQuickSetupWindows,
+  computeQuickDeadlineUtc,
+} from '../../src/planner/quickSetup';
 import { safeGoBack } from '../../src/utils/navigation';
 import {
   PlannerSnapshot,
@@ -194,5 +198,32 @@ describe('ScheduleVisualizer activities & Google Calendar sync', () => {
       replace: (href) => calls.push(`replace:${String(href)}`),
     });
     expect(calls).toEqual(['replace:/(tabs)/tasks', 'back']);
+  });
+
+  it('buildQuickSetupWindows builds deduplicated weekly presets and computeQuickDeadlineUtc sets 23:59 WIB', () => {
+    const existing = [
+      createTimeWindow({
+        id: 'existing-mon-night',
+        weekday: 1,
+        startMinute: 19 * 60,
+        endMinute: 22 * 60,
+      }),
+    ];
+    const built = buildQuickSetupWindows({
+      presetIds: ['morning', 'night'],
+      weekdays: [1, 2],
+      existingWindows: existing,
+    });
+    // Mon night already exists -> should create 3 new windows (Mon morning, Tue morning, Tue night)
+    expect(built).toHaveLength(3);
+    expect(built.map((w) => [w.weekday, w.startMinute, w.endMinute])).toEqual([
+      [1, 7 * 60, 9 * 60],
+      [2, 7 * 60, 9 * 60],
+      [2, 19 * 60, 22 * 60],
+    ]);
+
+    const now = wibDateToUtc(2026, 12, 5, 10, 0);
+    const dl = computeQuickDeadlineUtc(now, 3);
+    expect(dl.toISOString()).toBe(wibDateToUtc(2026, 12, 8, 23, 59).toISOString());
   });
 });
