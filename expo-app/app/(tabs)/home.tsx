@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, RefreshControl, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DesignIcon } from '../../src/components/DesignIcon';
@@ -8,6 +8,7 @@ import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
+  ConfirmModal,
   Divider,
   EmptyState,
   ErrorNotice,
@@ -32,6 +33,10 @@ import {
   formatMinutesDuration,
   minutesBetween,
 } from '../../src/planner/time';
+import {
+  ZERO_GUILT_REST_LABEL,
+  simulateZeroGuiltShift,
+} from '../../src/planner/zeroGuiltReschedule';
 import { useAuth } from '../../src/state/AuthContext';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { computeRelativeDeadlineBadge } from '../../src/state/plannerHelpers';
@@ -46,6 +51,8 @@ export default function HomeScreen() {
   const { showToast } = useToast();
   const isDesktop = useIsDesktopWeb();
   const [refreshing, setRefreshing] = useState(false);
+  const [zeroGuiltModalOpen, setZeroGuiltModalOpen] = useState(false);
+  const [shiftingToday, setShiftingToday] = useState(false);
 
   const firstName =
     auth.userName?.trim().split(/\s+/)[0] ||
@@ -87,6 +94,55 @@ export default function HomeScreen() {
       (s) => s.status !== 'cancelled' && dateLabel(s.startsAt) === todayLabel,
     )
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+  const todayUpcomingPlannedCount = todaySessions.filter(
+    (s) => s.status === 'planned' && s.startsAt.getTime() > planner.now.getTime(),
+  ).length;
+
+  const zeroGuiltSim = useMemo(() => {
+    if (!zeroGuiltModalOpen) return null;
+    try {
+      return simulateZeroGuiltShift({
+        snapshot: planner.snapshot,
+        now: planner.now,
+        pacing: planner.pacingConfig,
+      });
+    } catch {
+      return null;
+    }
+  }, [zeroGuiltModalOpen, planner.snapshot, planner.now, planner.pacingConfig]);
+
+  const handleConfirmZeroGuiltShift = async () => {
+    if (shiftingToday || locked || planner.hasStartedPlanned) return;
+    setShiftingToday(true);
+    try {
+      const sim =
+        zeroGuiltSim ??
+        simulateZeroGuiltShift({
+          snapshot: planner.snapshot,
+          now: planner.now,
+          pacing: planner.pacingConfig,
+        });
+      const restOk = await planner.activateRestDay({
+        dateIso: sim.todayDateKey,
+        startMinute: sim.restStartMinute,
+        label: ZERO_GUILT_REST_LABEL,
+      });
+      if (!restOk) return;
+      const previewOk = await planner.generatePreview();
+      if (previewOk) {
+        await planner.confirmSchedule();
+      }
+      setZeroGuiltModalOpen(false);
+      showToast({
+        message:
+          'Sisa jadwal hari ini sudah digeser ke hari berikutnya. Selamat beristirahat!',
+        tone: 'success',
+      });
+    } finally {
+      setShiftingToday(false);
+    }
+  };
 
   const locked = planner.isPending || planner.isOfflineSnapshot;
   const crunch = planner.deadlineCrunch;
@@ -195,6 +251,41 @@ export default function HomeScreen() {
           },
         ]}
       />
+
+      {todayUpcomingPlannedCount > 0 && !planner.hasStartedPlanned ? (
+        <PaperCard color={colors.surfaceMuted}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
+                Hari ini lagi berat?
+              </Text>
+              <Text
+                style={[
+                  uiTextStyles.bodySmall,
+                  { color: colors.inkSecondary, marginTop: 2 },
+                ]}
+              >
+                Geser {todayUpcomingPlannedCount} sesi sisa hari ini ke hari berikutnya tanpa rasa bersalah.
+              </Text>
+            </View>
+            <AppButton
+              label="Geser"
+              icon="skipForward"
+              secondary
+              compact
+              disabled={locked || shiftingToday}
+              onPress={() => setZeroGuiltModalOpen(true)}
+            />
+          </View>
+        </PaperCard>
+      ) : null}
 
       {planner.shouldShowOnboardingGuide ? (
         <PaperCard color={colors.primarySoft} borderColor={`${colors.primary}33`}>
@@ -764,6 +855,20 @@ export default function HomeScreen() {
         <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
       )}
       <View style={{ height: AppLayout.space8 }} />
+      <ConfirmModal
+        visible={zeroGuiltModalOpen}
+        title="Tidak apa-apa, istirahat dulu"
+        message={
+          zeroGuiltSim
+            ? zeroGuiltSim.shortfallMinutes > 0
+              ? `Sisa sesi hari ini akan digeser otomatis (${zeroGuiltSim.nextScheduledSessions} sesi terjadwal). Catatan jujur: ada ${zeroGuiltSim.affectedShortfallTasks} tugas yang berpotensi kurang ${formatMinutesDuration(zeroGuiltSim.shortfallMinutes)} — Anda tetap bisa istirahat hari ini dan atur prioritas besok.`
+              : `Sisa sesi hari ini akan digeser otomatis ke hari luang berikutnya (${zeroGuiltSim.nextScheduledSessions} sesi tetap aman sebelum tenggat)${zeroGuiltSim.nextStartAt ? `. Sesi berikutnya mulai ${dateTimeLabel(zeroGuiltSim.nextStartAt)} WIB.` : '.'}`
+            : 'Sisa jadwal hari ini akan ditutup sebagai waktu istirahat dan sesi belajar otomatis digeser ke hari berikutnya.'
+        }
+        confirmLabel={shiftingToday ? 'Menggeser…' : 'Geser & Istirahat'}
+        onCancel={() => setZeroGuiltModalOpen(false)}
+        onConfirm={() => void handleConfirmZeroGuiltShift()}
+      />
     </PageContent>
   );
 }

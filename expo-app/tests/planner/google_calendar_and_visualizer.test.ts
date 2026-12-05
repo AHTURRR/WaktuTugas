@@ -14,6 +14,10 @@ import {
   detectTaskArchetype,
   suggestSubtaskBreakdown,
 } from '../../src/planner/subtaskBreakdown';
+import {
+  ZERO_GUILT_REST_LABEL,
+  simulateZeroGuiltShift,
+} from '../../src/planner/zeroGuiltReschedule';
 import { safeGoBack } from '../../src/utils/navigation';
 import {
   PlannerSnapshot,
@@ -257,5 +261,63 @@ describe('ScheduleVisualizer activities & Google Calendar sync', () => {
       existingSubtasks: big.steps.map((s) => ({ title: s })),
     });
     expect(dedup.steps).toHaveLength(0);
+  });
+
+  it('simulateZeroGuiltShift shifts today sessions to tomorrow without guilt and reports next start', () => {
+    const now = wibDateToUtc(2026, 12, 5, 16, 0); // Saturday 16:00 WIB
+    const snapshot: PlannerSnapshot = {
+      revision: 1,
+      tasks: [
+        {
+          id: 't-1',
+          title: 'Makalah Etika',
+          course: 'Etika',
+          deadlineAt: wibDateToUtc(2026, 12, 8, 23, 59),
+          remainingMinutes: 60,
+          createdAt: wibDateToUtc(2026, 12, 1, 8, 0),
+          focusMode: 'standard',
+          notes: null,
+          referenceUrl: null,
+          subtasks: [],
+        },
+      ],
+      timeWindows: [
+        createTimeWindow({
+          id: 'tw-sat',
+          date: '2026-12-05',
+          startMinute: 19 * 60,
+          endMinute: 21 * 60,
+        }),
+        createTimeWindow({
+          id: 'tw-sun',
+          date: '2026-12-06',
+          startMinute: 19 * 60,
+          endMinute: 21 * 60,
+        }),
+      ],
+      activities: [],
+      sessions: [
+        {
+          id: 's-1',
+          taskId: 't-1',
+          startsAt: wibDateToUtc(2026, 12, 5, 19, 0),
+          endsAt: wibDateToUtc(2026, 12, 5, 20, 0),
+          status: 'planned',
+          remainingAfter: null,
+          closedAt: null,
+          handoffNote: null,
+          measuredFocusMinutes: null,
+        },
+      ],
+    };
+
+    const sim = simulateZeroGuiltShift({ snapshot, now });
+    expect(ZERO_GUILT_REST_LABEL).toContain('Rehat');
+    expect(sim.todayPlannedCount).toBe(1);
+    expect(sim.nextScheduledSessions).toBe(1);
+    expect(sim.shortfallMinutes).toBe(0);
+    expect(sim.nextStartAt?.toISOString()).toBe(
+      wibDateToUtc(2026, 12, 6, 19, 0).toISOString(),
+    );
   });
 });
