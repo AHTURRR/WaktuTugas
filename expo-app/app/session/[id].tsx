@@ -193,7 +193,7 @@ export default function SessionScreen() {
       return;
     }
 
-    let currentRev = revision;
+    let currentRev = planner.getLatestRevision();
     if (status === 'completed' && completedSubtaskIds.size > 0 && task) {
       for (const sub of task.subtasks) {
         if (completedSubtaskIds.has(sub.id) && !sub.isCompleted) {
@@ -211,7 +211,7 @@ export default function SessionScreen() {
       }
     }
 
-    const ok = await planner.recordProgress({
+    let ok = await planner.recordProgress({
       sessionId: session.id,
       status,
       remainingAfter: parsedRem,
@@ -219,7 +219,26 @@ export default function SessionScreen() {
       handoffNote: status === 'completed' ? trimmedHandoff : null,
       measuredFocusMinutes: status === 'completed' ? measuredMinutes : null,
     });
+    if (!ok) {
+      const refreshedRev = planner.getLatestRevision();
+      const refreshedSession = planner.sessionById(session.id);
+      if (
+        refreshedRev !== currentRev &&
+        refreshedSession?.status === 'planned'
+      ) {
+        setRevision(refreshedRev);
+        ok = await planner.recordProgress({
+          sessionId: session.id,
+          status,
+          remainingAfter: parsedRem,
+          expectedRevision: refreshedRev,
+          handoffNote: status === 'completed' ? trimmedHandoff : null,
+          measuredFocusMinutes: status === 'completed' ? measuredMinutes : null,
+        });
+      }
+    }
     if (ok) {
+      setRevision(planner.getLatestRevision());
       router.back();
     }
   };
