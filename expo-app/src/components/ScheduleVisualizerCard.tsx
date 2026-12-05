@@ -176,6 +176,12 @@ export function ScheduleVisualizerCard({
           fg: colors.infoInk,
           accent: colors.primary,
         };
+      case 'activity':
+        return {
+          bg: colors.warningBg,
+          fg: colors.warningInk,
+          accent: colors.warningInk,
+        };
       default:
         return {
           bg: `${colors.primarySoft}88`,
@@ -220,14 +226,23 @@ export function ScheduleVisualizerCard({
       );
     }
 
+    const isInteractive = Boolean(block.sessionId || block.activityId);
+
     return (
       <Pressable
-        key={`sess-${block.sessionId ?? idx}-${startMin}`}
-        disabled={!block.sessionId}
+        key={`blk-${block.sessionId ?? block.activityId ?? idx}-${startMin}`}
+        disabled={!isInteractive}
         onPress={() => {
-          if (block.sessionId) router.push(`/session/${block.sessionId}`);
+          if (block.sessionId) {
+            router.push(`/session/${block.sessionId}`);
+          } else if (block.activityId) {
+            router.push({
+              pathname: '/time/form',
+              params: { id: block.activityId, activity: '1' },
+            });
+          }
         }}
-        accessibilityRole={block.sessionId ? 'button' : 'none'}
+        accessibilityRole={isInteractive ? 'button' : 'none'}
         accessibilityLabel={`${block.label}, ${clockLabel(block.startsAt)} sampai ${clockLabel(block.endsAt)} WIB`}
         style={({ pressed }) => [
           styles.eventBlock,
@@ -237,9 +252,9 @@ export function ScheduleVisualizerCard({
             backgroundColor: theme.bg,
             borderLeftColor: theme.accent,
             borderColor: `${theme.accent}33`,
-            opacity: pressed && block.sessionId ? 0.8 : 1,
+            opacity: pressed && isInteractive ? 0.8 : 1,
           },
-          block.sessionId && Platform.OS === 'web'
+          isInteractive && Platform.OS === 'web'
             ? ({ cursor: 'pointer' } as ViewStyle)
             : null,
         ]}
@@ -862,7 +877,7 @@ export function ScheduleVisualizerCard({
       <View style={styles.legendRow}>
         <LegendDot color={colors.primary} label="Terjadwal" />
         <LegendDot color={colors.successInk} label="Selesai" />
-        <LegendDot color={colors.warningInk} label="Tenggat" />
+        <LegendDot color={colors.warningInk} label="Kegiatan & Tenggat" />
         <LegendDot
           color={colors.primarySoft}
           borderColor={colors.outline}

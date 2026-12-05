@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -35,11 +35,14 @@ import { createActivity, statusLabel } from '../../src/planner/models';
 import {
   PACING_BALANCED_60_10,
   PACING_DEEP_90_15,
+  buildPreview,
+  expandWindows,
 } from '../../src/planner/schedule';
 import {
   clockLabel,
   dateLabel,
   dateTimeLabel,
+  formatMinutesDuration,
   minutesBetween,
 } from '../../src/planner/time';
 import { useAuth } from '../../src/state/AuthContext';
@@ -79,6 +82,52 @@ export default function ScheduleScreen() {
     latestMissed !== null &&
     latestMissedTask !== undefined &&
     latestMissedTask.remainingMinutes > 0;
+
+  const activeTasks = useMemo(
+    () => planner.snapshot.tasks.filter((t) => t.remainingMinutes > 0),
+    [planner.snapshot.tasks],
+  );
+  const availableSlots = useMemo(
+    () => expandWindows(planner.snapshot, planner.now),
+    [planner.snapshot, planner.now],
+  );
+  const availableMinutesTotal = useMemo(
+    () => availableSlots.reduce((sum, s) => sum + s.minutes, 0),
+    [availableSlots],
+  );
+  const liveRecommendation = useMemo(() => {
+    if (
+      planner.hasStartedPlanned ||
+      activeTasks.length === 0 ||
+      availableSlots.length === 0
+    ) {
+      return null;
+    }
+    try {
+      return buildPreview(planner.snapshot, planner.now, {
+        pacing: planner.pacingConfig,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    planner.hasStartedPlanned,
+    planner.snapshot,
+    planner.now,
+    planner.pacingConfig,
+    activeTasks.length,
+    availableSlots.length,
+  ]);
+  const liveRecommendedMinutes = useMemo(
+    () =>
+      liveRecommendation
+        ? liveRecommendation.sessions.reduce(
+            (sum, s) => sum + minutesBetween(s.startsAt, s.endsAt),
+            0,
+          )
+        : 0,
+    [liveRecommendation],
+  );
 
   const handleExportIcs = async () => {
     const result = planner.exportConfirmedScheduleToIcs();
@@ -317,6 +366,41 @@ export default function ScheduleScreen() {
                   message={`Data berubah. ${planner.invalidPlannedIds.length} sesi mendatang tidak sesuai data terbaru.`}
                   tone="warning"
                 />
+              ) : null}
+
+              {activeTasks.length > 0 && availableSlots.length === 0 ? (
+                <PaperCard color={colors.warningBg}>
+                  <SectionHeader
+                    title="Mesin belum punya slot waktu bersih"
+                    subtitle={`Anda memiliki ${activeTasks.length} tugas aktif dan ${planner.snapshot.activities.length} kegiatan, tetapi slot bersih 14 hari masih 0 menit. Tambahkan Waktu Luang di halaman Waktu agar mesin bisa menyusun rekomendasi jadwal.`}
+                  />
+                  <AppButton
+                    label="Atur Waktu Luang"
+                    icon="clock"
+                    secondary
+                    compact
+                    onPress={() => router.push('/(tabs)/time')}
+                  />
+                </PaperCard>
+              ) : liveRecommendation &&
+                liveRecommendation.sessions.length > 0 &&
+                (sessions.length === 0 || planner.needsReschedule) ? (
+                <PaperCard color={colors.infoBg}>
+                  <SectionHeader
+                    title={`Rekomendasi siap: ${liveRecommendation.sessions.length} sesi (${formatMinutesDuration(liveRecommendedMinutes)})`}
+                    subtitle={`Dihitung dari ${activeTasks.length} tugas aktif, ${availableSlots.length} slot bersih (${formatMinutesDuration(availableMinutesTotal)}), dan otomatis menghindari ${planner.snapshot.activities.length} kegiatan Anda.`}
+                  />
+                  <AppButton
+                    label="Tinjau & Terapkan Rekomendasi"
+                    icon="checkCircle"
+                    compact
+                    disabled={locked || planner.hasStartedPlanned}
+                    onPress={async () => {
+                      const ok = await planner.generatePreview();
+                      if (ok) router.push('/schedule/preview');
+                    }}
+                  />
+                </PaperCard>
               ) : null}
 
               {showMissedRecovery && latestMissed && latestMissedTask ? (

@@ -1,9 +1,17 @@
 import { PlannerSnapshot, SchedulePreview, Task } from './models';
 import { expandWindows } from './schedule';
-import { ceilMinute, minutesBetween, toWibParts, wibDateKey, wibDateToUtc } from './time';
+import {
+  addMinutes,
+  ceilMinute,
+  minutesBetween,
+  toWibParts,
+  wibDateKey,
+  wibDateToUtc,
+} from './time';
 
 export type TimelineBlockKind =
   | 'freeWindow'
+  | 'activity'
   | 'plannedSession'
   | 'completedSession'
   | 'missedSession'
@@ -17,6 +25,7 @@ export interface TimelineBlock {
   readonly label: string;
   readonly sessionId: string | null;
   readonly taskId: string | null;
+  readonly activityId?: string | null;
 }
 
 export interface DayTimelineSummary {
@@ -65,10 +74,38 @@ export function buildScheduleTimeline(params: {
       today.day + offset + 1,
     );
     const key = wibDateKey(dayStartUtc);
+    const dayParts = toWibParts(dayStartUtc);
 
     const blocks: TimelineBlock[] = [];
     let dayAvail = 0;
     let dayAlloc = 0;
+
+    for (const act of snapshot.activities) {
+      if (act.date !== key && act.weekday !== dayParts.weekday) {
+        continue;
+      }
+      const actStart = addMinutes(dayStartUtc, act.startMinute);
+      const actEnd = addMinutes(dayStartUtc, act.endMinute);
+      const mins = minutesBetween(actStart, actEnd);
+      if (mins > 0) {
+        const fallbackLabel =
+          act.kind === 'routine'
+            ? 'Kegiatan rutin'
+            : act.kind === 'blocked'
+              ? 'Waktu ditutup'
+              : 'Acara';
+        blocks.push({
+          kind: 'activity',
+          startsAt: actStart,
+          endsAt: actEnd,
+          minutes: mins,
+          label: act.label.trim() || fallbackLabel,
+          sessionId: null,
+          taskId: null,
+          activityId: act.id,
+        });
+      }
+    }
 
     for (const slot of available) {
       if (
@@ -203,7 +240,9 @@ export function buildScheduleTimeline(params: {
       allocatedMinutes: dayAlloc,
       freeRemainingMinutes: dayAvail > dayAlloc ? dayAvail - dayAlloc : 0,
       utilizationRatio,
-      sessionCount: blocks.filter((b) => b.kind !== 'freeWindow').length,
+      sessionCount: blocks.filter(
+        (b) => b.kind !== 'freeWindow' && b.kind !== 'activity',
+      ).length,
       blocks,
       deadlines,
     });

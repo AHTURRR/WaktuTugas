@@ -345,12 +345,12 @@ export default function TimeScreen() {
 
               <SectionHeader
                 title="Slot bersih 14 hari"
-                subtitle={`${available.length} slot efektif · WIB`}
+                subtitle={`Waktu Luang 14 hari − Kegiatan Sibuk − Sesi selesai · ${available.length} slot efektif (WIB)`}
               />
               {available.length === 0 ? (
                 <EmptyState
-                  title="Tidak ada slot bersih"
-                  message="Tambahkan rentang waktu belajar atau longgarkan penutupan agar jadwal dapat disusun."
+                  title="Slot bersih masih 0 menit"
+                  message="Mesin penjadwalan hanya menempatkan tugas di dalam Waktu Luang. Tambahkan Waktu Luang terlebih dahulu (menambah kegiatan sibuk saja belum menciptakan slot belajar)."
                 />
               ) : (
                 <PaperCard>
