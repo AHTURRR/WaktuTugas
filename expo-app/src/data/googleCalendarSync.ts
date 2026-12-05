@@ -1,5 +1,14 @@
-import type { PlannerSession, Task } from '../planner/models';
-import { dateTimeLabel } from '../planner/time';
+import type { Activity, PlannerSession, Task } from '../planner/models';
+import { dateTimeLabel, toWibParts, wibDateKey, wibDateToUtc } from '../planner/time';
+
+export const GCAL_LABEL_PREFIX = '[GCal] ';
+
+export interface GoogleCalendarActivityCandidate {
+  readonly label: string;
+  readonly date: string;
+  readonly startMinute: number;
+  readonly endMinute: number;
+}
 
 export type GoogleCalendarSyncErrorCode =
   | 'auth_expired'
@@ -383,4 +392,206 @@ export async function syncSessionsToGoogleCalendar(params: {
     removed,
     failed,
   };
+}
+
+interface GoogleCalendarListedEvent {
+  readonly id?: string;
+  readonly status?: string;
+  readonly summary?: string;
+  readonly start?: { readonly dateTime?: string; readonly date?: string };
+  readonly end?: { readonly dateTime?: string; readonly date?: string };
+  readonly extendedProperties?: {
+    readonly private?: {
+      readonly source?: string;
+    };
+  };
+}
+
+function wibDateKeyToUtc(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return wibDateToUtc(y, m, d, 0, 0);
+}
+
+function formatGcalLabel(summary: string | undefined): string {
+  const clean = (summary ?? '').trim() || 'Acara Google Calendar';
+  const maxBody = 120 - GCAL_LABEL_PREFIX.length;
+  return `${GCAL_LABEL_PREFIX}${clean.slice(0, maxBody)}`.trim();
+}
+
+function splitInstantRangeToWibSegments(
+  startUtc: Date,
+  endUtc: Date,
+  label: string,
+  windowStartDate: string,
+  windowEndDate: string,
+): GoogleCalendarActivityCandidate[] {
+  if (endUtc.getTime() <= startUtc.getTime()) return [];
+
+  const segments: GoogleCalendarActivityCandidate[] = [];
+  let cursor = new Date(startUtc.getTime());
+
+  // Cap at 31 daily segments per event to prevent runaway multi-month blocks
+  for (let guard = 0; guard < 31 && cursor.getTime() < endUtc.getTime(); guard++) {
+    const dayKey = wibDateKey(cursor);
+    const nextDayStart = new Date(wibDateKeyToUtc(dayKey).getTime() + 86_400_000);
+    const segEnd = endUtc.getTime() < nextDayStart.getTime() ? endUtc : nextDayStart;
+
+    if (dayKey >= windowStartDate && dayKey <= windowEndDate) {
+      const startParts = toWibParts(cursor);
+      const startMinute = startParts.hour * 60 + startParts.minute;
+      const endMinute =
+        segEnd.getTime() >= nextDayStart.getTime()
+          ? 1440
+          : toWibParts(segEnd).hour * 60 + toWibParts(segEnd).minute;
+
+      if (endMinute > startMinute && startMinute >= 0 && startMinute <= 1439) {
+        segments.push({
+          label,
+          date: dayKey,
+          startMinute,
+          endMinute: Math.min(1440, endMinute),
+        });
+      }
+    }
+
+    cursor = nextDayStart;
+  }
+
+  return segments;
+}
+
+export function activitySignature(a: {
+  label: string;
+  date: string | null;
+  startMinute: number;
+  endMinute: number;
+}): string {
+  return `${a.date ?? ''}|${a.startMinute}|${a.endMinute}|${a.label.trim().toLowerCase()}`;
+}
+
+export function isGoogleCalendarImportedActivity(activity: Activity): boolean {
+  return (
+    activity.kind === 'event' &&
+    activity.date !== null &&
+    activity.label.startsWith(GCAL_LABEL_PREFIX)
+  );
+}
+
+/**
+ * Mengambil seluruh acara dari Google Calendar pengguna (primary) untuk `horizonDays`
+ * hari ke depan (default 30 hari) dan mengonversinya menjadi segmen harian WIB
+ * agar dapat ditampilkan langsung di kalender & jadwal WaktuTugas.
+ */
+export async function fetchGoogleCalendarActivities(params: {
+  accessToken: string;
+  now?: Date;
+  horizonDays?: number;
+  fetcher?: typeof fetch;
+}): Promise<GoogleCalendarActivityCandidate[]> {
+  const {
+    accessToken,
+    now = new Date(),
+    horizonDays = 30,
+    fetcher = fetch,
+  } = params;
+
+  const startDateKey = wibDateKey(now);
+  const windowStartUtc = wibDateKeyToUtc(startDateKey);
+  const windowEndUtc = new Date(
+    windowStartUtc.getTime() + horizonDays * 86_400_000,
+  );
+  const endDateKey = wibDateKey(new Date(windowEndUtc.getTime() - 1000));
+
+  const rawEvents: GoogleCalendarListedEvent[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const query = new URLSearchParams({
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: '250',
+      timeMin: windowStartUtc.toISOString(),
+      timeMax: windowEndUtc.toISOString(),
+    });
+    if (pageToken) {
+      query.set('pageToken', pageToken);
+    }
+
+    let res: Response;
+    try {
+      res = await fetcher(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events?${query.toString()}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
+    } catch {
+      throw new GoogleCalendarSyncError(
+        'network',
+        'Tidak dapat terhubung ke Google Calendar. Periksa koneksi internet Anda.',
+      );
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      throw await classifyGoogleError(res.status, res);
+    }
+    if (!res.ok) {
+      throw await classifyGoogleError(res.status, res);
+    }
+
+    const body = (await res.json()) as {
+      items?: GoogleCalendarListedEvent[];
+      nextPageToken?: string;
+    };
+    if (Array.isArray(body.items)) {
+      rawEvents.push(...body.items);
+    }
+    pageToken = body.nextPageToken;
+  } while (pageToken);
+
+  const deduped = new Map<string, GoogleCalendarActivityCandidate>();
+
+  for (const ev of rawEvents) {
+    if (ev.status === 'cancelled') continue;
+    if (ev.extendedProperties?.private?.source === 'waktutugas') continue;
+
+    const label = formatGcalLabel(ev.summary);
+
+    if (ev.start?.dateTime && ev.end?.dateTime) {
+      const startUtc = new Date(ev.start.dateTime);
+      const endUtc = new Date(ev.end.dateTime);
+      if (Number.isNaN(startUtc.getTime()) || Number.isNaN(endUtc.getTime())) {
+        continue;
+      }
+      for (const seg of splitInstantRangeToWibSegments(
+        startUtc,
+        endUtc,
+        label,
+        startDateKey,
+        endDateKey,
+      )) {
+        deduped.set(activitySignature(seg), seg);
+      }
+    } else if (ev.start?.date && ev.end?.date) {
+      // All-day event: end.date is exclusive in Google Calendar API
+      let cursorUtc = wibDateKeyToUtc(ev.start.date);
+      const endExclusiveUtc = wibDateKeyToUtc(ev.end.date);
+      for (let guard = 0; guard < 31 && cursorUtc.getTime() < endExclusiveUtc.getTime(); guard++) {
+        const dayKey = wibDateKey(cursorUtc);
+        if (dayKey >= startDateKey && dayKey <= endDateKey) {
+          const seg: GoogleCalendarActivityCandidate = {
+            label,
+            date: dayKey,
+            startMinute: 0,
+            endMinute: 1440,
+          };
+          deduped.set(activitySignature(seg), seg);
+        }
+        cursorUtc = new Date(cursorUtc.getTime() + 86_400_000);
+      }
+    }
+  }
+
+  return [...deduped.values()];
 }

@@ -26,11 +26,12 @@ import {
 } from '../../src/components/ui';
 import {
   GoogleCalendarSyncError,
-  removeSyncedGoogleCalendarEvents,
-  syncSessionsToGoogleCalendar,
+  activitySignature,
+  fetchGoogleCalendarActivities,
+  isGoogleCalendarImportedActivity,
 } from '../../src/data/googleCalendarSync';
 import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
-import { statusLabel } from '../../src/planner/models';
+import { createActivity, statusLabel } from '../../src/planner/models';
 import {
   PACING_BALANCED_60_10,
   PACING_DEEP_90_15,
@@ -94,6 +95,10 @@ export default function ScheduleScreen() {
     }
   };
 
+  const importedGcalActivities = planner.snapshot.activities.filter(
+    isGoogleCalendarImportedActivity,
+  );
+
   const handleSyncGoogleCalendar = async () => {
     if (syncingGoogleCalendar || cancelingGoogleCalendar) return;
     if (!auth.googleCalendarToken) {
@@ -106,26 +111,69 @@ export default function ScheduleScreen() {
 
     setSyncingGoogleCalendar(true);
     try {
-      const res = await syncSessionsToGoogleCalendar({
+      const incoming = await fetchGoogleCalendarActivities({
         accessToken: auth.googleCalendarToken,
-        sessions,
-        taskById: planner.taskById,
         now: planner.now,
-        cleanStale: true,
+        horizonDays: 30,
       });
+
+      const incomingBySig = new Map(
+        incoming.map((item) => [activitySignature(item), item]),
+      );
+      const existing = planner.snapshot.activities.filter(
+        isGoogleCalendarImportedActivity,
+      );
+      const existingSigs = new Set<string>();
+
+      let removed = 0;
+      let added = 0;
+      let failed = 0;
+
+      for (const act of existing) {
+        const sig = activitySignature(act);
+        if (!incomingBySig.has(sig) || existingSigs.has(sig)) {
+          const ok = await planner.deleteWindow(act.id, {
+            activity: true,
+            expectedRevision: planner.getLatestRevision(),
+          });
+          if (ok) removed += 1;
+          else failed += 1;
+        } else {
+          existingSigs.add(sig);
+        }
+      }
+
+      let idx = 0;
+      for (const [sig, cand] of incomingBySig.entries()) {
+        if (existingSigs.has(sig)) continue;
+        idx += 1;
+        const rev = planner.getLatestRevision();
+        const act = createActivity({
+          id: `gcal-${rev + 1}-${idx}`,
+          kind: 'event',
+          label: cand.label,
+          date: cand.date,
+          startMinute: cand.startMinute,
+          endMinute: cand.endMinute,
+        });
+        const ok = await planner.saveActivity(act, { expectedRevision: rev });
+        if (ok) added += 1;
+        else failed += 1;
+      }
+
       const parts: string[] = [];
-      if (res.created > 0) parts.push(`${res.created} baru`);
-      if (res.updated > 0) parts.push(`${res.updated} diperbarui`);
-      if (res.removed > 0) parts.push(`${res.removed} lama dihapus`);
-      if (res.failed > 0) parts.push(`${res.failed} gagal`);
+      if (added > 0) parts.push(`${added} acara ditambahkan`);
+      if (removed > 0) parts.push(`${removed} acara lama dihapus`);
+      if (failed > 0) parts.push(`${failed} gagal`);
+
       showToast({
         message:
           parts.length > 0
-            ? `Sinkron ulang Google Calendar selesai (${parts.join(', ')})`
-            : res.total === 0
-              ? 'Belum ada sesi mendatang untuk disinkronkan.'
-              : 'Semua jadwal sudah sinkron di Google Calendar',
-        tone: res.failed > 0 ? 'warning' : 'success',
+            ? `Sinkron Google Calendar selesai (${parts.join(', ')})`
+            : incoming.length === 0
+              ? 'Tidak ada acara di Google Calendar Anda untuk 30 hari ke depan.'
+              : `Semua ${incoming.length} acara Google Calendar sudah sinkron di WaktuTugas.`,
+        tone: failed > 0 ? 'warning' : 'success',
       });
     } catch (err) {
       if (err instanceof GoogleCalendarSyncError) {
@@ -135,7 +183,7 @@ export default function ScheduleScreen() {
         showToast({ message: err.message, tone: 'warning' });
       } else {
         showToast({
-          message: 'Gagal menyinkronkan jadwal ke Google Calendar. Coba lagi.',
+          message: 'Gagal mengambil jadwal dari Google Calendar. Coba lagi.',
           tone: 'warning',
         });
       }
@@ -146,25 +194,24 @@ export default function ScheduleScreen() {
 
   const handleCancelGoogleCalendarSync = async () => {
     if (syncingGoogleCalendar || cancelingGoogleCalendar) return;
-    const token = auth.googleCalendarToken;
     setCancelingGoogleCalendar(true);
     try {
+      const existing = planner.snapshot.activities.filter(
+        isGoogleCalendarImportedActivity,
+      );
       let removedCount = 0;
-      if (token) {
-        try {
-          const cleared = await removeSyncedGoogleCalendarEvents({
-            accessToken: token,
-          });
-          removedCount = cleared.removed;
-        } catch {
-          // Tetap putuskan koneksi lokal walau token sudah kedaluwarsa
-        }
+      for (const act of existing) {
+        const ok = await planner.deleteWindow(act.id, {
+          activity: true,
+          expectedRevision: planner.getLatestRevision(),
+        });
+        if (ok) removedCount += 1;
       }
       await auth.clearGoogleCalendarToken();
       showToast({
         message:
           removedCount > 0
-            ? `Sinkronisasi dibatalkan (${removedCount} acara dihapus dari Google Calendar)`
+            ? `Sinkronisasi dibatalkan (${removedCount} acara Google Calendar dihapus dari WaktuTugas)`
             : 'Sinkronisasi Google Calendar dibatalkan',
         tone: 'success',
       });
@@ -453,8 +500,10 @@ export default function ScheduleScreen() {
                     ]}
                   >
                     {auth.googleCalendarToken
-                      ? `Sinkronkan sesi terkonfirmasi langsung ke Google Calendar akun ${auth.email ?? 'Google Anda'} tanpa duplikasi.`
-                      : 'Hubungkan akun Google Anda untuk menyinkronkan jadwal belajar langsung ke Google Calendar.'}
+                      ? importedGcalActivities.length > 0
+                        ? `${importedGcalActivities.length} acara dari Google Calendar (${auth.email ?? 'akun Google'}) sedang ditampilkan di kalender WaktuTugas.`
+                        : `Tarik acara dari Google Calendar (${auth.email ?? 'akun Google'}) 30 hari ke depan agar tampil di kalender & jadwal WaktuTugas.`
+                      : 'Hubungkan akun Google Anda untuk menampilkan jadwal dari Google Calendar langsung di WaktuTugas.'}
                   </Text>
                   {auth.googleCalendarToken ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
