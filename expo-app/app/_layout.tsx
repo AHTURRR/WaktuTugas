@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View, ViewStyle } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DesignIcon } from '../src/components/DesignIcon';
 import { ToastProvider } from '../src/components/ToastProvider';
 import { AuthProvider, useAuth } from '../src/state/AuthContext';
 import { PlannerProvider } from '../src/state/PlannerContext';
@@ -54,6 +55,35 @@ function RootNavigator() {
           headerTintColor: colors.ink,
           headerShadowVisible: false,
           headerBackTitle: 'Kembali',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(tabs)/home');
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              style={({ pressed }) => [
+                {
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 8,
+                  backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <DesignIcon name="chevronLeft" size={22} color={colors.ink} />
+            </Pressable>
+          ),
           headerTitleStyle: {
             fontFamily: AppFonts.sans,
             fontWeight: '700',
@@ -63,7 +93,14 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="login" options={{ title: 'WaktuTugas', headerBackVisible: false }} />
+        <Stack.Screen
+          name="login"
+          options={{
+            title: 'WaktuTugas',
+            headerBackVisible: false,
+            headerLeft: () => null,
+          }}
+        />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="account" options={{ title: 'Akun Anda' }} />
         <Stack.Screen name="whatsapp" options={{ title: 'Pengingat WhatsApp' }} />

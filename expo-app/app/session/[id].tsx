@@ -239,7 +239,11 @@ export default function SessionScreen() {
     }
     if (ok) {
       setRevision(planner.getLatestRevision());
-      router.back();
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/(tabs)/home');
+      }
     }
   };
 
