@@ -10,6 +10,10 @@ import {
   buildQuickSetupWindows,
   computeQuickDeadlineUtc,
 } from '../../src/planner/quickSetup';
+import {
+  detectTaskArchetype,
+  suggestSubtaskBreakdown,
+} from '../../src/planner/subtaskBreakdown';
 import { safeGoBack } from '../../src/utils/navigation';
 import {
   PlannerSnapshot,
@@ -225,5 +229,33 @@ describe('ScheduleVisualizer activities & Google Calendar sync', () => {
     const now = wibDateToUtc(2026, 12, 5, 10, 0);
     const dl = computeQuickDeadlineUtc(now, 3);
     expect(dl.toISOString()).toBe(wibDateToUtc(2026, 12, 8, 23, 59).toISOString());
+  });
+
+  it('suggestSubtaskBreakdown detects archetypes, scales step count, and deduplicates', () => {
+    expect(detectTaskArchetype('Makalah Sejarah Islam')).toBe('writing');
+    expect(detectTaskArchetype('Presentasi PPT Kelompok')).toBe('presentation');
+    expect(detectTaskArchetype('Praktikum API React Native')).toBe('coding');
+    expect(detectTaskArchetype('Latihan Soal UTS')).toBe('exam');
+
+    const small = suggestSubtaskBreakdown({
+      title: 'Rangkuman Bab 1',
+      remainingMinutes: 40,
+    });
+    expect(small.archetype).toBe('writing');
+    expect(small.steps).toHaveLength(2);
+
+    const big = suggestSubtaskBreakdown({
+      title: 'Aplikasi Web Basis Data',
+      remainingMinutes: 200,
+    });
+    expect(big.archetype).toBe('coding');
+    expect(big.steps).toHaveLength(5);
+
+    const dedup = suggestSubtaskBreakdown({
+      title: 'Aplikasi Web Basis Data',
+      remainingMinutes: 200,
+      existingSubtasks: big.steps.map((s) => ({ title: s })),
+    });
+    expect(dedup.steps).toHaveLength(0);
   });
 });

@@ -24,6 +24,7 @@ import {
   uiTextStyles,
 } from '../../src/components/ui';
 import { suggestCapacityMinutes } from '../../src/planner/estimationCalibration';
+import { suggestSubtaskBreakdown } from '../../src/planner/subtaskBreakdown';
 import {
   FOCUS_MODES,
   FOCUS_MODE_META,
@@ -80,6 +81,7 @@ export default function TaskFormScreen() {
   const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   const [editSubtaskTitle, setEditSubtaskTitle] = useState('');
   const [showEstimatePrompt, setShowEstimatePrompt] = useState(false);
+  const [breakingDown, setBreakingDown] = useState(false);
 
   const [touched, setTouched] = useState<{
     title?: boolean;
@@ -255,6 +257,50 @@ export default function TaskFormScreen() {
     if (ok) {
       setRevision(planner.getLatestRevision());
       setEditingSubtaskId(null);
+    }
+  };
+
+  const handleAutoBreakdown = async () => {
+    if (!existingTask || locked || breakingDown) return;
+    const { steps } = suggestSubtaskBreakdown({
+      title: title.trim() || existingTask.title,
+      course: course.trim() || existingTask.course,
+      remainingMinutes:
+        Number.isInteger(currentEstimateNum) && currentEstimateNum > 0
+          ? currentEstimateNum
+          : existingTask.remainingMinutes,
+      existingSubtasks: existingTask.subtasks,
+    });
+    if (steps.length === 0) {
+      showToast({
+        message: 'Semua saran langkah kecil sudah ada di daftar subtugas.',
+        tone: 'info',
+      });
+      return;
+    }
+    setBreakingDown(true);
+    try {
+      let added = 0;
+      for (const stepTitle of steps) {
+        const rev = planner.getLatestRevision();
+        const ok = await planner.saveSubtask({
+          taskId: existingTask.id,
+          title: stepTitle,
+          isCompleted: false,
+          expectedRevision: rev,
+        });
+        if (!ok) break;
+        added += 1;
+        setRevision(planner.getLatestRevision());
+      }
+      if (added > 0) {
+        showToast({
+          message: `${added} langkah kecil berhasil ditambahkan untuk tugas ini!`,
+          tone: 'success',
+        });
+      }
+    } finally {
+      setBreakingDown(false);
     }
   };
 
@@ -511,6 +557,24 @@ export default function TaskFormScreen() {
                 tone="success"
               />
             ) : null}
+
+            <View style={{ marginBottom: 10 }}>
+              <AppButton
+                label={
+                  breakingDown
+                    ? 'Memecah langkah…'
+                    : existingTask.subtasks.length === 0
+                      ? 'Pecah tugas otomatis jadi langkah kecil'
+                      : 'Tambah saran langkah kecil otomatis'
+                }
+                icon="checkCircle"
+                secondary
+                compact
+                loading={breakingDown}
+                disabled={locked || breakingDown}
+                onPress={() => void handleAutoBreakdown()}
+              />
+            </View>
 
             {existingTask.subtasks.map((sub, idx) => (
               <View key={sub.id}>
