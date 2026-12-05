@@ -52,7 +52,7 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const WEB_DEMO_SESSION_KEY = 'waktutugas.demo_tab_active';
-const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 const GOOGLE_CALENDAR_PENDING_KEY = 'waktutugas.google_calendar_pending';
 
 function googleCalendarTokenKey(userId: string): string {
@@ -279,7 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const includeCalendar = Boolean(opts.includeCalendarScope);
       const queryParams: Record<string, string> = opts.forceConsent
-        ? { prompt: 'consent select_account', access_type: 'offline' }
+        ? { prompt: 'consent' }
         : { prompt: 'select_account' };
 
       try {
@@ -290,9 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (Platform.OS === 'web') {
           const redirectTo =
-            typeof window !== 'undefined'
-              ? `${window.location.origin}${opts.webPath ?? ''}`
-              : undefined;
+            typeof window !== 'undefined' ? window.location.origin : undefined;
           const { error: authErr } = await client.auth.signInWithOAuth({
             provider: 'google',
             options: {
@@ -407,7 +405,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       startGoogleOAuth({
         includeCalendarScope: true,
         forceConsent: true,
-        webPath: '/schedule',
       }),
     [startGoogleOAuth],
   );
