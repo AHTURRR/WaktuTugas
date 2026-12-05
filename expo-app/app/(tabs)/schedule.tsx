@@ -4,6 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { ScheduleVisualizerCard } from '../../src/components/ScheduleVisualizerCard';
+import { useToast } from '../../src/components/ToastProvider';
 import { WeeklySummaryCard } from '../../src/components/WeeklySummaryCard';
 import {
   AppButton,
@@ -23,6 +24,10 @@ import {
   uiTextStyles,
   useIsDesktopWeb,
 } from '../../src/components/ui';
+import {
+  GoogleCalendarSyncError,
+  syncSessionsToGoogleCalendar,
+} from '../../src/data/googleCalendarSync';
 import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
 import { statusLabel } from '../../src/planner/models';
 import {
@@ -35,14 +40,17 @@ import {
   dateTimeLabel,
   minutesBetween,
 } from '../../src/planner/time';
+import { useAuth } from '../../src/state/AuthContext';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
 
 export default function ScheduleScreen() {
   const { missing } = useLocalSearchParams<{ missing?: string }>();
+  const auth = useAuth();
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
   const isDesktop = useIsDesktopWeb();
 
@@ -50,6 +58,7 @@ export default function ScheduleScreen() {
     content: string;
     count: number;
   } | null>(null);
+  const [syncingGoogleCalendar, setSyncingGoogleCalendar] = useState(false);
 
   const sessions = [...planner.snapshot.sessions].sort(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
@@ -80,6 +89,63 @@ export default function ScheduleScreen() {
     const shared = await shareIcsFile(result.content);
     if (!shared) {
       setIcsFallback({ content: result.content, count: result.exportedCount });
+    }
+  };
+
+  const handleSyncGoogleCalendar = async () => {
+    if (syncingGoogleCalendar) return;
+    if (!auth.googleCalendarToken) {
+      const ok = await auth.connectGoogleCalendar();
+      if (!ok && auth.error) {
+        showToast({ message: auth.error, tone: 'warning' });
+      }
+      return;
+    }
+
+    const upcomingCount = sessions.filter(
+      (s) => s.status === 'planned' && s.endsAt.getTime() > planner.now.getTime(),
+    ).length;
+    if (upcomingCount === 0) {
+      showToast({
+        message: 'Belum ada sesi mendatang yang terkonfirmasi untuk disinkronkan.',
+        tone: 'warning',
+      });
+      return;
+    }
+
+    setSyncingGoogleCalendar(true);
+    try {
+      const res = await syncSessionsToGoogleCalendar({
+        accessToken: auth.googleCalendarToken,
+        sessions,
+        taskById: planner.taskById,
+        now: planner.now,
+      });
+      const parts: string[] = [];
+      if (res.created > 0) parts.push(`${res.created} baru`);
+      if (res.updated > 0) parts.push(`${res.updated} diperbarui`);
+      if (res.failed > 0) parts.push(`${res.failed} gagal`);
+      showToast({
+        message:
+          parts.length > 0
+            ? `Sinkron Google Calendar selesai (${parts.join(', ')})`
+            : 'Semua jadwal sudah sinkron di Google Calendar',
+        tone: res.failed > 0 ? 'warning' : 'success',
+      });
+    } catch (err) {
+      if (err instanceof GoogleCalendarSyncError) {
+        if (err.code === 'auth_expired' || err.code === 'insufficient_scope') {
+          await auth.clearGoogleCalendarToken();
+        }
+        showToast({ message: err.message, tone: 'warning' });
+      } else {
+        showToast({
+          message: 'Gagal menyinkronkan jadwal ke Google Calendar. Coba lagi.',
+          tone: 'warning',
+        });
+      }
+    } finally {
+      setSyncingGoogleCalendar(false);
     }
   };
 
@@ -336,6 +402,53 @@ export default function ScheduleScreen() {
                   />
                 </View>
               </PaperCard>
+
+              {!planner.isDemoMode && auth.isCloud ? (
+                <PaperCard style={{ marginBottom: AppLayout.space12 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
+                      Google Calendar
+                    </Text>
+                    <StatusBadge
+                      label={auth.googleCalendarToken ? 'Terhubung' : 'Belum terhubung'}
+                      tone={auth.googleCalendarToken ? 'success' : 'neutral'}
+                      icon={auth.googleCalendarToken ? 'checkCircle' : 'calendar'}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.inkSecondary, marginBottom: 12 },
+                    ]}
+                  >
+                    {auth.googleCalendarToken
+                      ? `Sinkronkan sesi terkonfirmasi langsung ke Google Calendar akun ${auth.email ?? 'Google Anda'} tanpa duplikasi.`
+                      : 'Hubungkan akun Google Anda untuk menyinkronkan jadwal belajar langsung ke Google Calendar.'}
+                  </Text>
+                  <AppButton
+                    label={
+                      auth.googleCalendarToken
+                        ? syncingGoogleCalendar
+                          ? 'Menyinkronkan…'
+                          : 'Sinkron ke Google Calendar'
+                        : 'Hubungkan Google Calendar'
+                    }
+                    icon="calendar"
+                    secondary={!auth.googleCalendarToken}
+                    compact
+                    loading={syncingGoogleCalendar}
+                    disabled={locked || syncingGoogleCalendar}
+                    onPress={() => void handleSyncGoogleCalendar()}
+                  />
+                </PaperCard>
+              ) : null}
 
               <View
                 style={{

@@ -33,9 +33,12 @@ export interface AuthContextValue {
   readonly userName: string | null;
   readonly error: string | null;
   readonly client: SupabaseClient | null;
+  readonly googleCalendarToken: string | null;
   clearError: () => void;
   enterDemo: () => void;
   signInWithGoogle: () => Promise<boolean>;
+  connectGoogleCalendar: () => Promise<boolean>;
+  clearGoogleCalendarToken: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<boolean>;
   register: (
     name: string,
@@ -49,6 +52,11 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const WEB_DEMO_SESSION_KEY = 'waktutugas.demo_tab_active';
+const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+
+function googleCalendarTokenKey(userId: string): string {
+  return `waktutugas.google_calendar_token.${userId}`;
+}
 
 function hasPendingOAuthCallbackOnWeb(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
@@ -110,19 +118,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean>(false);
   const [isDemo, setIsDemo] = useState<boolean>(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [googleCalendarToken, setGoogleCalendarToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const storageFailedRef = useRef<boolean>(false);
 
-  const applySession = useCallback((next: Session | null) => {
-    setSession(next);
-    if (next) {
-      writeWebDemoFlag(false);
-      setIsDemo(false);
-      setSignedIn(true);
-    } else if (!readWebDemoFlag()) {
-      setSignedIn(false);
+  const applySession = useCallback(
+    (next: Session | null) => {
+      setSession(next);
+      if (next) {
+        writeWebDemoFlag(false);
+        setIsDemo(false);
+        setSignedIn(true);
+        const uid = next.user.id;
+        if (next.provider_token) {
+          setGoogleCalendarToken(next.provider_token);
+          void secureStorage.setItem(
+            googleCalendarTokenKey(uid),
+            next.provider_token,
+          );
+        } else {
+          void secureStorage
+            .getItem(googleCalendarTokenKey(uid))
+            .then((saved) => setGoogleCalendarToken(saved || null))
+            .catch(() => {});
+        }
+      } else {
+        setGoogleCalendarToken(null);
+        if (!readWebDemoFlag()) {
+          setSignedIn(false);
+        }
+      }
+    },
+    [secureStorage],
+  );
+
+  const clearGoogleCalendarToken = useCallback(async () => {
+    const uid = session?.user.id ?? null;
+    setGoogleCalendarToken(null);
+    if (uid) {
+      try {
+        await secureStorage.removeItem(googleCalendarTokenKey(uid));
+      } catch {}
     }
-  }, []);
+  }, [session, secureStorage]);
 
   useEffect(() => {
     let active = true;
@@ -187,109 +225,138 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSignedIn(true);
   }, []);
 
-  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
-    if (!client) {
-      setError('Konfigurasi Supabase Cloud belum diisi.');
-      return false;
-    }
-    setError(null);
-    const storageOk = await verifySecureStorageAccess(secureStorage);
-    if (!storageOk) {
-      storageFailedRef.current = true;
-      setError(
-        'Penyimpanan sesi aman gagal diakses. Masuk dinonaktifkan demi keamanan.',
-      );
-      return false;
-    }
-
-    try {
-      writeWebDemoFlag(false);
-      setIsDemo(false);
-      if (Platform.OS === 'web') {
-        const redirectTo =
-          typeof window !== 'undefined' ? window.location.origin : undefined;
-        const { error: authErr } = await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo,
-            queryParams: { prompt: 'select_account' },
-          },
-        });
-        if (authErr) {
-          setError(mapAuthErrorMessage(authErr));
-          return false;
-        }
-        return true;
+  const startGoogleOAuth = useCallback(
+    async (opts: { forceConsent?: boolean; webPath?: string } = {}): Promise<boolean> => {
+      if (!client) {
+        setError('Konfigurasi Supabase Cloud belum diisi.');
+        return false;
       }
-
-      const redirectTo = Linking.createURL('auth/callback');
-      const { data, error: authErr } = await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo,
-          skipBrowserRedirect: true,
-          queryParams: { prompt: 'select_account' },
-        },
-      });
-      if (authErr || !data?.url) {
+      setError(null);
+      const storageOk = await verifySecureStorageAccess(secureStorage);
+      if (!storageOk) {
+        storageFailedRef.current = true;
         setError(
-          authErr
-            ? mapAuthErrorMessage(authErr)
-            : 'Gagal memulai autentikasi Google.',
+          'Penyimpanan sesi aman gagal diakses. Masuk dinonaktifkan demi keamanan.',
         );
         return false;
       }
 
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (result.type !== 'success' || !result.url) {
-        if (result.type === 'cancel' || result.type === 'dismiss') {
-          setError('Masuk dengan Google dibatalkan.');
-        } else {
-          setError('Autentikasi Google tidak selesai.');
+      const queryParams: Record<string, string> = opts.forceConsent
+        ? { prompt: 'consent select_account', access_type: 'offline' }
+        : { prompt: 'select_account' };
+
+      try {
+        writeWebDemoFlag(false);
+        setIsDemo(false);
+        if (Platform.OS === 'web') {
+          const redirectTo =
+            typeof window !== 'undefined'
+              ? `${window.location.origin}${opts.webPath ?? ''}`
+              : undefined;
+          const { error: authErr } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo,
+              scopes: GOOGLE_CALENDAR_SCOPE,
+              queryParams,
+            },
+          });
+          if (authErr) {
+            setError(mapAuthErrorMessage(authErr));
+            return false;
+          }
+          return true;
         }
+
+        const redirectTo = Linking.createURL('auth/callback');
+        const { data, error: authErr } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+            scopes: GOOGLE_CALENDAR_SCOPE,
+            queryParams,
+          },
+        });
+        if (authErr || !data?.url) {
+          setError(
+            authErr
+              ? mapAuthErrorMessage(authErr)
+              : 'Gagal memulai autentikasi Google.',
+          );
+          return false;
+        }
+
+        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+        if (result.type !== 'success' || !result.url) {
+          if (result.type === 'cancel' || result.type === 'dismiss') {
+            setError('Masuk dengan Google dibatalkan.');
+          } else {
+            setError('Autentikasi Google tidak selesai.');
+          }
+          return false;
+        }
+
+        const parsed = new URL(result.url);
+        const code = parsed.searchParams.get('code');
+        if (code) {
+          const { data: exchanged, error: exErr } =
+            await client.auth.exchangeCodeForSession(code);
+          if (exErr) {
+            setError(mapAuthErrorMessage(exErr));
+            return false;
+          }
+          setIsDemo(false);
+          applySession(exchanged.session ?? null);
+          return true;
+        }
+
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const accessToken = hashParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token');
+        const providerToken = hashParams.get('provider_token');
+        if (accessToken && refreshToken) {
+          const { data: setData, error: setErr } = await client.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (setErr) {
+            setError(mapAuthErrorMessage(setErr));
+            return false;
+          }
+          setIsDemo(false);
+          const nextSession = setData.session
+            ? {
+                ...setData.session,
+                provider_token:
+                  setData.session.provider_token ?? providerToken ?? undefined,
+              }
+            : null;
+          applySession(nextSession);
+          return true;
+        }
+
+        setError('Token sesi Google tidak ditemukan pada respons.');
+        return false;
+      } catch {
+        setError(
+          'Layanan Google atau Supabase belum dapat dihubungi. Periksa koneksi lalu coba lagi.',
+        );
         return false;
       }
+    },
+    [client, secureStorage, applySession],
+  );
 
-      const parsed = new URL(result.url);
-      const code = parsed.searchParams.get('code');
-      if (code) {
-        const { data: exchanged, error: exErr } =
-          await client.auth.exchangeCodeForSession(code);
-        if (exErr) {
-          setError(mapAuthErrorMessage(exErr));
-          return false;
-        }
-        setIsDemo(false);
-        applySession(exchanged.session ?? null);
-        return true;
-      }
+  const signInWithGoogle = useCallback(
+    () => startGoogleOAuth({ forceConsent: false }),
+    [startGoogleOAuth],
+  );
 
-      const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-      const accessToken = hashParams.get('access_token');
-      const refreshToken = hashParams.get('refresh_token');
-      if (accessToken && refreshToken) {
-        const { data: setData, error: setErr } = await client.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        if (setErr) {
-          setError(mapAuthErrorMessage(setErr));
-          return false;
-        }
-        setIsDemo(false);
-        applySession(setData.session ?? null);
-        return true;
-      }
-
-      setError('Token sesi Google tidak ditemukan pada respons.');
-      return false;
-    } catch {
-      setError(
-        'Layanan Google atau Supabase belum dapat dihubungi. Periksa koneksi lalu coba lagi.',
-      );
-      return false;
-    }
-  }, [client, secureStorage, applySession]);
+  const connectGoogleCalendar = useCallback(
+    () => startGoogleOAuth({ forceConsent: true, webPath: '/schedule' }),
+    [startGoogleOAuth],
+  );
 
   const signIn = useCallback(
     async (emailInput: string, passwordInput: string): Promise<boolean> => {
@@ -414,12 +481,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
       return false;
     }
+    if (prevUserId) {
+      try {
+        await secureStorage.removeItem(googleCalendarTokenKey(prevUserId));
+      } catch {}
+    }
     writeWebDemoFlag(false);
     setIsDemo(false);
+    setGoogleCalendarToken(null);
     setSession(null);
     setSignedIn(false);
     return true;
-  }, [client, session]);
+  }, [client, session, secureStorage]);
 
   const handleUnauthenticated = useCallback(() => {
     void logout();
@@ -449,9 +522,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userName,
       error,
       client,
+      googleCalendarToken,
       clearError,
       enterDemo,
       signInWithGoogle,
+      connectGoogleCalendar,
+      clearGoogleCalendarToken,
       signIn,
       register,
       resendConfirmation,
@@ -462,6 +538,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signedIn,
       isDemo,
       client,
+      googleCalendarToken,
       restoring,
       session,
       userName,
@@ -469,6 +546,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearError,
       enterDemo,
       signInWithGoogle,
+      connectGoogleCalendar,
+      clearGoogleCalendarToken,
       signIn,
       register,
       resendConfirmation,
