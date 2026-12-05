@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TimePickerField } from '../src/components/DateTimePickerField';
@@ -16,6 +16,10 @@ import {
   StatusBadge,
   uiTextStyles,
 } from '../src/components/ui';
+import {
+  fetchEmailReminderEnabled,
+  saveEmailReminderEnabled,
+} from '../src/data/emailReminderApi';
 import { ALLOWED_REMINDER_LEAD_MINUTES } from '../src/data/localReminderService';
 import { timeLabel } from '../src/planner/time';
 import { useAuth } from '../src/state/AuthContext';
@@ -37,6 +41,57 @@ export default function AccountScreen() {
   const { colors, preference, setPreference } = useAppTheme();
 
   const prefs = planner.localReminderPrefs;
+  const [emailReminderEnabled, setEmailReminderEnabled] = useState(false);
+  const [emailReminderBusy, setEmailReminderBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!auth.signedIn || !auth.isCloud || !auth.client || !auth.userId) {
+      setEmailReminderEnabled(false);
+      return;
+    }
+    setEmailReminderBusy(true);
+    fetchEmailReminderEnabled(auth.client, auth.userId)
+      .then((enabled) => {
+        if (active) setEmailReminderEnabled(enabled);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setEmailReminderBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth.signedIn, auth.isCloud, auth.client, auth.userId]);
+
+  const handleToggleEmailReminder = async (nextValue: boolean) => {
+    if (!auth.client || !auth.userId || emailReminderBusy) return;
+    const prevValue = emailReminderEnabled;
+    setEmailReminderEnabled(nextValue);
+    setEmailReminderBusy(true);
+    try {
+      const saved = await saveEmailReminderEnabled(
+        auth.client,
+        auth.userId,
+        nextValue,
+      );
+      setEmailReminderEnabled(saved);
+      showToast({
+        message: saved
+          ? 'Pengingat tenggat lewat email diaktifkan'
+          : 'Pengingat tenggat lewat email dinonaktifkan',
+        tone: 'success',
+      });
+    } catch {
+      setEmailReminderEnabled(prevValue);
+      showToast({
+        message: 'Gagal menyimpan pengingat email. Coba lagi.',
+        tone: 'warning',
+      });
+    } finally {
+      setEmailReminderBusy(false);
+    }
+  };
 
   return (
     <PageContent>
@@ -203,6 +258,46 @@ export default function AccountScreen() {
           message={planner.localReminderError}
           tone="warning"
         />
+      ) : null}
+
+      {auth.signedIn && auth.isCloud && auth.client && auth.userId ? (
+        <>
+          <SectionHeader
+            title="Pengingat tenggat cloud"
+            subtitle="Kirim pengingat 24 jam sebelum tenggat lewat Email atau WhatsApp."
+          />
+          <PaperCard>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
+                  Pengingat Email
+                </Text>
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: colors.inkSecondary, marginTop: 2 },
+                  ]}
+                >
+                  {auth.email
+                    ? `Dikirim ke ${auth.email} saat tugas mendekati 24 jam sebelum tenggat.`
+                    : 'Aktifkan pengingat tenggat tugas melalui email akun Anda.'}
+                </Text>
+              </View>
+              <Switch
+                value={emailReminderEnabled}
+                disabled={emailReminderBusy}
+                onValueChange={(v) => void handleToggleEmailReminder(v)}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
+          </PaperCard>
+        </>
       ) : null}
 
       {auth.signedIn && auth.isCloud && planner.whatsappApi ? (
