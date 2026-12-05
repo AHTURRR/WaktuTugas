@@ -218,7 +218,60 @@ export function createBotBackend(env, fetcher = fetch) {
   };
 }
 
-export function botWebhookHandler(backend, send, secret, nowFn = () => new Date()) {
+export function extractSenderLid(msg) {
+  const candidates = [msg?.from, msg?.chatId, msg?.remoteJid];
+  for (const raw of candidates) {
+    if (typeof raw === "string" && raw.trim().endsWith("@lid")) {
+      return raw.trim();
+    }
+  }
+  return null;
+}
+
+export function createOpenWaLidResolver(env, fetcher = fetch) {
+  const url = env.get("OPENWA_URL");
+  const session = env.get("OPENWA_SESSION_ID");
+  const key = env.get("OPENWA_API_KEY");
+  if (!url || !session || !key) return async () => null;
+  const base = new URL(url);
+
+  return async (lid) => {
+    try {
+      const endpoint = new URL(
+        `/api/sessions/${encodeURIComponent(session)}/contacts/${encodeURIComponent(lid)}`,
+        base,
+      );
+      const response = await fetcher(endpoint, {
+        method: "GET",
+        headers: { "X-API-Key": key },
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) return null;
+      const body = await response.json().catch(() => null);
+      const rawNum =
+        typeof body?.number === "string" && body.number.trim()
+          ? body.number.trim()
+          : typeof body?.id === "string"
+            ? body.id.split("@")[0]
+            : "";
+      const digits = rawNum.replace(/[^\d+]/g, "");
+      if (!digits) return null;
+      const withPlus = digits.startsWith("628") ? "+" + digits : digits;
+      return normalizePhone(withPlus);
+    } catch {
+      return null;
+    }
+  };
+}
+
+export function botWebhookHandler(
+  backend,
+  send,
+  secret,
+  nowFn = () => new Date(),
+  resolveLidPhone = null,
+) {
   return async (request) => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     if (!await authorizedWebhook(request, secret)) return json({ error: "unauthorized" }, 401);
@@ -251,7 +304,13 @@ export function botWebhookHandler(backend, send, secret, nowFn = () => new Date(
       return json({ ignored: "not_a_command" }, 200);
     }
 
-    const phone = extractSenderPhone(msg);
+    let phone = extractSenderPhone(msg);
+    if (!phone && resolveLidPhone) {
+      const lid = extractSenderLid(msg);
+      if (lid) {
+        phone = await resolveLidPhone(lid);
+      }
+    }
     if (!phone) {
       return json({ ignored: "unrecognized_sender" }, 200);
     }

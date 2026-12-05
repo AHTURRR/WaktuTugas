@@ -119,4 +119,33 @@ test("botWebhookHandler rejects unauthorized requests and replies with weekly ta
   assert.equal(unverifiedRes.status, 200);
   assert.equal(sent.length, 2);
   assert.match(sent[1].text, /belum terverifikasi/i);
+
+  // @lid sender resolved via OpenWA contacts lookup
+  const lidHandler = botWebhookHandler(
+    backend,
+    async (phone, text, key) => {
+      sent.push({ phone, text, key });
+      return "accepted";
+    },
+    secret,
+    () => new Date("2026-12-05T07:00:00.000Z"),
+    async (lid) => (lid === "45135861690548@lid" ? "+6285731170341" : null),
+  );
+  const lidRes = await lidHandler(
+    new Request("https://test.invalid", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-waktutugas-bot-secret": secret,
+      },
+      body: JSON.stringify({
+        event: "message.received",
+        data: { id: "m4", from: "45135861690548@lid", fromMe: false, body: "/tugas" },
+      }),
+    }),
+  );
+  assert.equal(lidRes.status, 200);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].phone, "+6285731170341");
+  assert.match(sent[2].text, /Makalah Basis Data/);
 });
