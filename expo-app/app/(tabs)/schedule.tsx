@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
@@ -247,10 +247,10 @@ export default function ScheduleScreen() {
   const handleExportIcs = async () => {
     const result = planner.exportConfirmedScheduleToIcs();
     if (result.exportedCount === 0) {
-      Alert.alert(
-        'Belum ada sesi mendatang',
-        'Belum ada sesi mendatang yang terkonfirmasi untuk diekspor.',
-      );
+      showToast({
+        message: 'Belum ada sesi mendatang yang terkonfirmasi untuk diekspor.',
+        tone: 'warning',
+      });
       return;
     }
     const shared = await shareIcsFile(result.content);
@@ -969,7 +969,10 @@ export default function ScheduleScreen() {
                       await Clipboard.setStringAsync(icsFallback.content);
                     }
                     setIcsFallback(null);
-                    Alert.alert('Disalin', 'Isi file .ics berhasil disalin.');
+                    showToast({
+                      message: 'Isi file .ics berhasil disalin.',
+                      tone: 'success',
+                    });
                   }}
                 />
               </View>

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, AppState, Pressable, Text, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { DesignIcon } from '../../src/components/DesignIcon';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -41,6 +42,7 @@ export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
 
   const session = id ? planner.sessionById(id) : undefined;
@@ -185,10 +187,10 @@ export default function SessionScreen() {
       });
       if (ok) {
         setRecording(false);
-        Alert.alert(
-          'Draf tersimpan',
-          'Draf progres luring tersimpan. Kirim saat perangkat kembali daring.',
-        );
+        showToast({
+          message: 'Draf progres luring tersimpan. Kirim saat perangkat kembali daring.',
+          tone: 'success',
+        });
       }
       return;
     }
@@ -844,7 +846,10 @@ export default function SessionScreen() {
                     icon="copy"
                     onPress={async () => {
                       await Clipboard.setStringAsync(task.referenceUrl!);
-                      Alert.alert('Disalin', 'Tautan referensi berhasil disalin.');
+                      showToast({
+                        message: 'Tautan referensi berhasil disalin.',
+                        tone: 'success',
+                      });
                     }}
                   />
                 ) : null}

@@ -38,6 +38,7 @@ test("parseAddTaskInput validates and parses WIB task format", () => {
 
   assert.equal(parseAddTaskInput("kurang argumen"), null);
   assert.equal(parseAddTaskInput("Judul | tanggal-salah | 60"), null);
+  assert.equal(parseAddTaskInput("Judul | 2026-02-31 23:59 | 60"), null);
   assert.equal(parseAddTaskInput("Judul | 2026-12-10 | 0"), null);
 });
 

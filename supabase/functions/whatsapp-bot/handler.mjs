@@ -169,6 +169,8 @@ export function parseAddTaskInput(arg) {
   const deadlineIso = `${y}-${m}-${d}T${hh}:${mm}:00+07:00`;
   const parsedDate = new Date(deadlineIso);
   if (Number.isNaN(parsedDate.getTime())) return null;
+  // Tolak tanggal kalender yang tidak valid seperti 2026-02-31
+  if (dayKeyFormat.format(parsedDate) !== `${y}-${m}-${d}`) return null;
 
   const minutes = Number(minutesRaw.replace(/[^\d]/g, ""));
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > 6000) return null;

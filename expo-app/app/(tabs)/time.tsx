@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DatePickerField } from '../../src/components/DateTimePickerField';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   ConfirmModal,
@@ -44,6 +45,7 @@ import { AppLayout } from '../../src/theme/tokens';
 export default function TimeScreen() {
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
   const isDesktop = useIsDesktopWeb();
 
@@ -98,19 +100,19 @@ export default function TimeScreen() {
     setRestModalOpen(false);
     const ok = await planner.activateRestDay({ dateIso, startMinute, label });
     if (ok) {
-      Alert.alert(
-        'Hari istirahat tercatat',
-        `Hari istirahat (${shortDateLabel(dateIso)}) tercatat. Tinjau tab Jadwal untuk menyusun ulang sesi dengan tenang.`,
-      );
+      showToast({
+        message: `Hari istirahat (${shortDateLabel(dateIso)}) tercatat. Tinjau tab Jadwal untuk menyusun ulang sesi.`,
+        tone: 'success',
+      });
     }
   };
 
   const handleOpenCopyModal = () => {
     if (weeklyDays.length === 0) {
-      Alert.alert(
-        'Belum ada pola mingguan',
-        'Tambahkan minimal satu rentang belajar mingguan terlebih dahulu.',
-      );
+      showToast({
+        message: 'Tambahkan minimal satu rentang belajar mingguan terlebih dahulu.',
+        tone: 'warning',
+      });
       return;
     }
     setCopyFromDay(weeklyDays[0]);
@@ -124,12 +126,13 @@ export default function TimeScreen() {
       copyFromDay,
       [...copyTargets].sort((a, b) => a - b),
     );
-    Alert.alert(
-      'Salin pola hari',
-      copied > 0
-        ? `${copied} rentang belajar berhasil disalin dari ${WEEKDAYS_ID[copyFromDay - 1]}.`
-        : 'Semua rentang pada hari tujuan sudah ada.',
-    );
+    showToast({
+      message:
+        copied > 0
+          ? `${copied} rentang belajar berhasil disalin dari ${WEEKDAYS_ID[copyFromDay - 1]}.`
+          : 'Semua rentang pada hari tujuan sudah ada.',
+      tone: copied > 0 ? 'success' : 'info',
+    });
   };
 
   const renderWindowRow = (

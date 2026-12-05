@@ -32,6 +32,7 @@ import {
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 function daysBetweenDateKeys(startKey: string, endKey: string): number {
   const s = parseDateKeyParts(startKey);
@@ -120,8 +121,14 @@ export default function TimeFormScreen() {
     const totalDays = isDateRange
       ? daysBetweenDateKeys(dateKey, endDateKey) + 1
       : 1;
+    if (totalDays > 31) {
+      setLocalError(
+        'Rentang tanggal maksimal 31 hari sekali simpan. Untuk pola berulang jangka panjang, pilih mode Mingguan.',
+      );
+      return;
+    }
     setSaving(true);
-    let currentRev = revision;
+    let currentRev = planner.getLatestRevision();
     let currentSaved = savedDays;
     try {
       for (let i = currentSaved; i < totalDays; i++) {
@@ -161,7 +168,7 @@ export default function TimeFormScreen() {
         setRevision(currentRev);
         setSavedDays(currentSaved);
       }
-      router.back();
+      safeGoBack(router, '/(tabs)/time');
     } catch (e) {
       if (e instanceof ValidationFormatError || e instanceof Error) {
         setLocalError(e.message);
@@ -188,7 +195,7 @@ export default function TimeFormScreen() {
             cancelDisabled={locked}
             loading={saving}
             onSave={() => void handleSave()}
-            onCancel={() => router.back()}
+            onCancel={() => safeGoBack(router, '/(tabs)/time')}
           />
         }
       >

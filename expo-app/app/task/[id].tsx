@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -7,6 +7,7 @@ import {
   TimePickerField,
 } from '../../src/components/DateTimePickerField';
 import { DesignIcon } from '../../src/components/DesignIcon';
+import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
   AppTextButton,
@@ -39,12 +40,14 @@ import {
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 export default function TaskFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = !id || id === 'new';
   const planner = usePlanner();
   const router = useRouter();
+  const { showToast } = useToast();
   const { colors } = useAppTheme();
 
   const existingTask = isNew ? undefined : planner.taskById(id);
@@ -232,7 +235,7 @@ export default function TaskFormScreen() {
       subtaskId: sub.id,
       title: sub.title,
       isCompleted: nextDone,
-      expectedRevision: revision,
+      expectedRevision: planner.getLatestRevision(),
     });
     if (ok) {
       setRevision(planner.getLatestRevision());
@@ -247,7 +250,7 @@ export default function TaskFormScreen() {
       subtaskId: sub.id,
       title: editSubtaskTitle.trim(),
       isCompleted: sub.isCompleted,
-      expectedRevision: revision,
+      expectedRevision: planner.getLatestRevision(),
     });
     if (ok) {
       setRevision(planner.getLatestRevision());
@@ -260,7 +263,7 @@ export default function TaskFormScreen() {
     const ok = await planner.deleteSubtask({
       taskId: existingTask.id,
       subtaskId: sub.id,
-      expectedRevision: revision,
+      expectedRevision: planner.getLatestRevision(),
     });
     if (ok) {
       setRevision(planner.getLatestRevision());
@@ -281,7 +284,7 @@ export default function TaskFormScreen() {
             cancelDisabled={planner.isPending}
             loading={planner.isPending}
             onSave={() => void handleSave()}
-            onCancel={() => router.back()}
+            onCancel={() => safeGoBack(router, '/(tabs)/tasks')}
           />
         }
       >
@@ -467,7 +470,10 @@ export default function TaskFormScreen() {
                 <Pressable
                   onPress={async () => {
                     await Clipboard.setStringAsync(referenceUrl.trim());
-                    Alert.alert('Disalin', 'Tautan referensi berhasil disalin.');
+                    showToast({
+                      message: 'Tautan referensi berhasil disalin.',
+                      tone: 'success',
+                    });
                   }}
                   style={{ padding: 6 }}
                 >

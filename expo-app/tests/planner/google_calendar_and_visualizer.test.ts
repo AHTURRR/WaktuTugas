@@ -6,6 +6,7 @@ import {
   toGoogleCalendarEventId,
 } from '../../src/data/googleCalendarSync';
 import { predictTrulyFreeSlots } from '../../src/planner/freeSlotPredictor';
+import { safeGoBack } from '../../src/utils/navigation';
 import {
   PlannerSnapshot,
   createActivity,
@@ -173,5 +174,25 @@ describe('ScheduleVisualizer activities & Google Calendar sync', () => {
       [8 * 60, 9 * 60],
       [12 * 60, 19 * 60],
     ]);
+  });
+
+  it('safeGoBack falls back to replace when browser history stack is empty', () => {
+    const calls: string[] = [];
+    safeGoBack(
+      {
+        canGoBack: () => false,
+        back: () => calls.push('back'),
+        replace: (href) => calls.push(`replace:${String(href)}`),
+      },
+      '/(tabs)/tasks',
+    );
+    expect(calls).toEqual(['replace:/(tabs)/tasks']);
+
+    safeGoBack({
+      canGoBack: () => true,
+      back: () => calls.push('back'),
+      replace: (href) => calls.push(`replace:${String(href)}`),
+    });
+    expect(calls).toEqual(['replace:/(tabs)/tasks', 'back']);
   });
 });
