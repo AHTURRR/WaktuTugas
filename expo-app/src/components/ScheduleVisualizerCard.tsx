@@ -555,10 +555,18 @@ export function ScheduleVisualizerCard({
                   const isSelected =
                     cell.horizonIndex !== null &&
                     cell.horizonIndex === safeIndex;
-                  const sessions =
+                  const items =
                     cell.summary?.blocks.filter(
                       (b) => b.kind !== 'freeWindow',
                     ) ?? [];
+                  const studyCount = items.filter((b) => b.kind !== 'activity').length;
+                  const activityCount = items.length - studyCount;
+                  const mobilePillLabel =
+                    studyCount > 0 && activityCount === 0
+                      ? `${studyCount} sesi`
+                      : activityCount > 0 && studyCount === 0
+                        ? `${activityCount} keg.`
+                        : `${items.length} agenda`;
                   const deadlines = cell.summary?.deadlines ?? [];
                   const inHorizon = cell.horizonIndex !== null;
 
@@ -575,7 +583,7 @@ export function ScheduleVisualizerCard({
                       accessibilityRole={inHorizon ? 'button' : 'none'}
                       accessibilityLabel={
                         inHorizon
-                          ? `Tanggal ${cell.dayNum}, ${sessions.length} sesi`
+                          ? `Tanggal ${cell.dayNum}, ${studyCount} sesi, ${activityCount} kegiatan`
                           : `Tanggal ${cell.dayNum}`
                       }
                       style={[
@@ -638,7 +646,7 @@ export function ScheduleVisualizerCard({
                         </View>
                       ))}
 
-                      {sessions.slice(0, isDesktop ? 2 : 1).map((b, bIdx) => {
+                      {items.slice(0, isDesktop ? 2 : 1).map((b, bIdx) => {
                         const theme = blockTheme(b.kind);
                         return (
                           <View
@@ -661,19 +669,19 @@ export function ScheduleVisualizerCard({
                             >
                               {isDesktop
                                 ? `${clockLabel(b.startsAt)} ${b.label}`
-                                : `${sessions.length} sesi`}
+                                : mobilePillLabel}
                             </Text>
                           </View>
                         );
                       })}
-                      {isDesktop && sessions.length > 2 ? (
+                      {isDesktop && items.length > 2 ? (
                         <Text
                           style={[
                             styles.monthMoreText,
                             { color: colors.inkMuted },
                           ]}
                         >
-                          +{sessions.length - 2} lagi
+                          +{items.length - 2} lagi
                         </Text>
                       ) : null}
                     </Pressable>
