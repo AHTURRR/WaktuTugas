@@ -31,6 +31,11 @@ import {
   isGoogleCalendarImportedActivity,
 } from '../../src/data/googleCalendarSync';
 import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
+import {
+  PredictedFreeSlot,
+  predictTrulyFreeSlots,
+  predictedSlotToTimeWindow,
+} from '../../src/planner/freeSlotPredictor';
 import { createActivity, createTimeWindow, statusLabel } from '../../src/planner/models';
 import {
   PACING_BALANCED_60_10,
@@ -89,21 +94,64 @@ export default function ScheduleScreen() {
     if (quickApplying || locked) return;
     setQuickApplying(true);
     try {
+      const slotsToUse =
+        predictedFreeSlots.length > 0 ? predictedFreeSlots.slice(0, 4) : [];
       let added = 0;
-      for (let day = 1; day <= 7; day++) {
-        const rev = planner.getLatestRevision();
-        const win = createTimeWindow({
-          id: `default-tw-${rev + 1}-${day}`,
-          weekday: day,
-          startMinute: 19 * 60,
-          endMinute: 22 * 60,
-        });
-        const ok = await planner.saveWindow(win, { expectedRevision: rev });
-        if (ok) added += 1;
+      if (slotsToUse.length > 0) {
+        for (let i = 0; i < slotsToUse.length; i++) {
+          const rev = planner.getLatestRevision();
+          const win = predictedSlotToTimeWindow(
+            slotsToUse[i],
+            `pred-tw-${rev + 1}-${i}`,
+          );
+          const ok = await planner.saveWindow(win, { expectedRevision: rev });
+          if (ok) added += 1;
+        }
+      } else {
+        for (let day = 1; day <= 7; day++) {
+          const rev = planner.getLatestRevision();
+          const win = createTimeWindow({
+            id: `default-tw-${rev + 1}-${day}`,
+            weekday: day,
+            startMinute: 19 * 60,
+            endMinute: 22 * 60,
+          });
+          const ok = await planner.saveWindow(win, { expectedRevision: rev });
+          if (ok) added += 1;
+        }
       }
       if (added > 0) {
+        if (!planner.hasStartedPlanned) {
+          const pOk = await planner.generatePreview();
+          if (pOk) await planner.confirmSchedule();
+        }
         showToast({
-          message: 'Jam luang 19.00–22.00 WIB ditambahkan untuk semua hari!',
+          message:
+            slotsToUse.length > 0
+              ? `${added} slot waktu benar-benar kosong dipakai & jadwal disusun!`
+              : 'Jam luang 19.00–22.00 WIB ditambahkan untuk semua hari!',
+          tone: 'success',
+        });
+      }
+    } finally {
+      setQuickApplying(false);
+    }
+  };
+
+  const handleUseSinglePredictedSlot = async (slot: PredictedFreeSlot) => {
+    if (quickApplying || locked) return;
+    setQuickApplying(true);
+    try {
+      const rev = planner.getLatestRevision();
+      const win = predictedSlotToTimeWindow(slot, `pred-tw-${rev + 1}`);
+      const ok = await planner.saveWindow(win, { expectedRevision: rev });
+      if (ok) {
+        if (!planner.hasStartedPlanned) {
+          const pOk = await planner.generatePreview();
+          if (pOk) await planner.confirmSchedule();
+        }
+        showToast({
+          message: `Slot ${dateLabel(slot.startsAt)} ${clockLabel(slot.startsAt)}–${clockLabel(slot.endsAt)} WIB ditambahkan!`,
           tone: 'success',
         });
       }
@@ -173,6 +221,27 @@ export default function ScheduleScreen() {
           )
         : 0,
     [liveRecommendation],
+  );
+  const predictedFreeSlots = useMemo(
+    () =>
+      predictTrulyFreeSlots({
+        snapshot: planner.snapshot,
+        now: planner.now,
+        quietHours: {
+          enabled: planner.localReminderPrefs.quietHoursEnabled,
+          startMinute: planner.localReminderPrefs.quietStartMinute,
+          endMinute: planner.localReminderPrefs.quietEndMinute,
+        },
+        horizonDays: 7,
+        maxResults: 4,
+      }),
+    [
+      planner.snapshot,
+      planner.now,
+      planner.localReminderPrefs.quietHoursEnabled,
+      planner.localReminderPrefs.quietStartMinute,
+      planner.localReminderPrefs.quietEndMinute,
+    ],
   );
 
   const handleExportIcs = async () => {
@@ -417,16 +486,67 @@ export default function ScheduleScreen() {
               {activeTasks.length > 0 && availableSlots.length === 0 ? (
                 <PaperCard color={colors.warningBg}>
                   <SectionHeader
-                    title="Mesin belum punya slot waktu bersih"
-                    subtitle={`Anda memiliki ${activeTasks.length} tugas aktif dan ${planner.snapshot.activities.length} kegiatan, tetapi slot bersih 14 hari masih 0 menit. Tambahkan Waktu Luang agar mesin bisa menyusun jadwal otomatis.`}
+                    title="Prediksi waktu benar-benar kosong"
+                    subtitle={
+                      predictedFreeSlots.length > 0
+                        ? `Slot belajar masih 0 mnt. Sistem mendeteksi ${predictedFreeSlots.length} celah waktu bebas bentrok (di luar kuliah, acara Google Calendar, dan jam tenang):`
+                        : `Anda memiliki ${activeTasks.length} tugas aktif dan ${planner.snapshot.activities.length} kegiatan, tetapi slot bersih 14 hari masih 0 menit.`
+                    }
                   />
+                  {predictedFreeSlots.length > 0 ? (
+                    <View style={{ gap: 8, marginBottom: 12 }}>
+                      {predictedFreeSlots.slice(0, 3).map((slot) => (
+                        <View
+                          key={`${slot.dateKey}-${slot.startMinute}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            backgroundColor: colors.surface,
+                            borderRadius: 10,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            gap: 8,
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                uiTextStyles.bodySmall,
+                                { color: colors.ink, fontWeight: '700' },
+                              ]}
+                            >
+                              {dateLabel(slot.startsAt)} · {clockLabel(slot.startsAt)}–{clockLabel(slot.endsAt)} WIB
+                            </Text>
+                            <Text
+                              style={[
+                                uiTextStyles.bodySmall,
+                                { color: colors.inkSecondary },
+                              ]}
+                            >
+                              Kosong penuh ({formatMinutesDuration(slot.minutes)})
+                            </Text>
+                          </View>
+                          <AppButton
+                            label="Pakai"
+                            compact
+                            secondary
+                            disabled={locked || quickApplying}
+                            onPress={() => void handleUseSinglePredictedSlot(slot)}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     <View style={{ flex: 1, minWidth: 160 }}>
                       <AppButton
                         label={
                           quickApplying
-                            ? 'Menambahkan…'
-                            : 'Pakai jam luang 19.00–22.00'
+                            ? 'Menyusun…'
+                            : predictedFreeSlots.length > 0
+                              ? 'Pakai prediksi & susun jadwal'
+                              : 'Pakai jam luang 19.00–22.00'
                         }
                         icon="clock"
                         compact

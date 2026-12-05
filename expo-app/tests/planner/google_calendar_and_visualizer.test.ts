@@ -5,6 +5,7 @@ import {
   isGoogleCalendarImportedActivity,
   toGoogleCalendarEventId,
 } from '../../src/data/googleCalendarSync';
+import { predictTrulyFreeSlots } from '../../src/planner/freeSlotPredictor';
 import {
   PlannerSnapshot,
   createActivity,
@@ -129,6 +130,48 @@ describe('ScheduleVisualizer activities & Google Calendar sync', () => {
         startMinute: 0,
         endMinute: 1440,
       },
+    ]);
+  });
+
+  it('predictTrulyFreeSlots excludes activities, Google Calendar events, existing windows, and quiet hours', () => {
+    const now = wibDateToUtc(2026, 12, 5, 8, 0); // Saturday 08:00 WIB
+    const snapshot: PlannerSnapshot = {
+      revision: 1,
+      tasks: [],
+      timeWindows: [
+        createTimeWindow({
+          id: 'tw-existing',
+          date: '2026-12-05',
+          startMinute: 19 * 60,
+          endMinute: 21 * 60,
+        }),
+      ],
+      activities: [
+        createActivity({
+          id: 'act-gcal',
+          kind: 'event',
+          label: `${GCAL_LABEL_PREFIX}Seminar`,
+          date: '2026-12-05',
+          startMinute: 9 * 60,
+          endMinute: 12 * 60,
+        }),
+      ],
+      sessions: [],
+    };
+
+    const predicted = predictTrulyFreeSlots({
+      snapshot,
+      now,
+      quietHours: { enabled: true, startMinute: 21 * 60, endMinute: 7 * 60 },
+      horizonDays: 1,
+      maxResults: 5,
+    });
+
+    // 08:00-09:00 (60m) and 12:00-19:00 (420m) are truly free;
+    // 09:00-12:00 is [GCal], 19:00-21:00 is already a TimeWindow, 21:00+ is Quiet Hours.
+    expect(predicted.map((s) => [s.startMinute, s.endMinute])).toEqual([
+      [8 * 60, 9 * 60],
+      [12 * 60, 19 * 60],
     ]);
   });
 });

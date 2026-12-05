@@ -55,7 +55,62 @@ export default function TasksScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
   const [quickEditTask, setQuickEditTask] = useState<Task | null>(null);
   const [quickMinutes, setQuickMinutes] = useState(60);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const handleMarkTaskComplete = async (task: Task) => {
+    if (completingTaskId || planner.isPending || planner.isOfflineSnapshot) {
+      return;
+    }
+    setCompletingTaskId(task.id);
+    try {
+      let rev = planner.getLatestRevision();
+      let ok = await planner.saveTask({
+        id: task.id,
+        title: task.title,
+        course: task.course,
+        deadline: task.deadlineAt,
+        remaining: 0,
+        focusMode: task.focusMode,
+        notes: task.notes,
+        referenceUrl: task.referenceUrl,
+        expectedRevision: rev,
+      });
+      if (!ok) {
+        const refreshedRev = planner.getLatestRevision();
+        if (refreshedRev !== rev) {
+          ok = await planner.saveTask({
+            id: task.id,
+            title: task.title,
+            course: task.course,
+            deadline: task.deadlineAt,
+            remaining: 0,
+            focusMode: task.focusMode,
+            notes: task.notes,
+            referenceUrl: task.referenceUrl,
+            expectedRevision: refreshedRev,
+          });
+        }
+      }
+      if (ok) {
+        let rescheduled = false;
+        if (!planner.hasStartedPlanned) {
+          const pOk = await planner.generatePreview();
+          if (pOk) {
+            rescheduled = await planner.confirmSchedule();
+          }
+        }
+        showToast({
+          message: rescheduled
+            ? `"${task.title}" selesai & jadwal otomatis diperbarui!`
+            : `"${task.title}" ditandai selesai!`,
+          tone: 'success',
+        });
+      }
+    } finally {
+      setCompletingTaskId(null);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [selectedFocusMode, setSelectedFocusMode] = useState<FocusMode | null>(
@@ -523,6 +578,19 @@ export default function TasksScreen() {
                             gap: 6,
                           }}
                         >
+                          {!completed ? (
+                            <ActionChip
+                              icon="checkCircle"
+                              label={
+                                completingTaskId === task.id
+                                  ? 'Menyimpan…'
+                                  : 'Selesai'
+                              }
+                              disabled={locked || completingTaskId !== null}
+                              color={colors.successInk}
+                              onPress={() => void handleMarkTaskComplete(task)}
+                            />
+                          ) : null}
                           <ActionChip
                             icon="copy"
                             label="+7 hari"
@@ -710,7 +778,7 @@ function ActionChip({
   color,
   onPress,
 }: {
-  icon: 'copy' | 'edit' | 'trash';
+  icon: 'checkCircle' | 'copy' | 'edit' | 'trash';
   label: string;
   disabled: boolean;
   color: string;
