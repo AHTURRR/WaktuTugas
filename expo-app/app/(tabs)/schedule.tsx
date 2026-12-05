@@ -26,6 +26,7 @@ import {
 } from '../../src/components/ui';
 import {
   GoogleCalendarSyncError,
+  removeSyncedGoogleCalendarEvents,
   syncSessionsToGoogleCalendar,
 } from '../../src/data/googleCalendarSync';
 import { downloadIcsOnWeb, shareIcsFile } from '../../src/data/icsFileIo';
@@ -59,6 +60,7 @@ export default function ScheduleScreen() {
     count: number;
   } | null>(null);
   const [syncingGoogleCalendar, setSyncingGoogleCalendar] = useState(false);
+  const [cancelingGoogleCalendar, setCancelingGoogleCalendar] = useState(false);
 
   const sessions = [...planner.snapshot.sessions].sort(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
@@ -93,23 +95,12 @@ export default function ScheduleScreen() {
   };
 
   const handleSyncGoogleCalendar = async () => {
-    if (syncingGoogleCalendar) return;
+    if (syncingGoogleCalendar || cancelingGoogleCalendar) return;
     if (!auth.googleCalendarToken) {
       const ok = await auth.connectGoogleCalendar();
       if (!ok && auth.error) {
         showToast({ message: auth.error, tone: 'warning' });
       }
-      return;
-    }
-
-    const upcomingCount = sessions.filter(
-      (s) => s.status === 'planned' && s.endsAt.getTime() > planner.now.getTime(),
-    ).length;
-    if (upcomingCount === 0) {
-      showToast({
-        message: 'Belum ada sesi mendatang yang terkonfirmasi untuk disinkronkan.',
-        tone: 'warning',
-      });
       return;
     }
 
@@ -120,16 +111,20 @@ export default function ScheduleScreen() {
         sessions,
         taskById: planner.taskById,
         now: planner.now,
+        cleanStale: true,
       });
       const parts: string[] = [];
       if (res.created > 0) parts.push(`${res.created} baru`);
       if (res.updated > 0) parts.push(`${res.updated} diperbarui`);
+      if (res.removed > 0) parts.push(`${res.removed} lama dihapus`);
       if (res.failed > 0) parts.push(`${res.failed} gagal`);
       showToast({
         message:
           parts.length > 0
-            ? `Sinkron Google Calendar selesai (${parts.join(', ')})`
-            : 'Semua jadwal sudah sinkron di Google Calendar',
+            ? `Sinkron ulang Google Calendar selesai (${parts.join(', ')})`
+            : res.total === 0
+              ? 'Belum ada sesi mendatang untuk disinkronkan.'
+              : 'Semua jadwal sudah sinkron di Google Calendar',
         tone: res.failed > 0 ? 'warning' : 'success',
       });
     } catch (err) {
@@ -146,6 +141,35 @@ export default function ScheduleScreen() {
       }
     } finally {
       setSyncingGoogleCalendar(false);
+    }
+  };
+
+  const handleCancelGoogleCalendarSync = async () => {
+    if (syncingGoogleCalendar || cancelingGoogleCalendar) return;
+    const token = auth.googleCalendarToken;
+    setCancelingGoogleCalendar(true);
+    try {
+      let removedCount = 0;
+      if (token) {
+        try {
+          const cleared = await removeSyncedGoogleCalendarEvents({
+            accessToken: token,
+          });
+          removedCount = cleared.removed;
+        } catch {
+          // Tetap putuskan koneksi lokal walau token sudah kedaluwarsa
+        }
+      }
+      await auth.clearGoogleCalendarToken();
+      showToast({
+        message:
+          removedCount > 0
+            ? `Sinkronisasi dibatalkan (${removedCount} acara dihapus dari Google Calendar)`
+            : 'Sinkronisasi Google Calendar dibatalkan',
+        tone: 'success',
+      });
+    } finally {
+      setCancelingGoogleCalendar(false);
     }
   };
 
@@ -432,21 +456,57 @@ export default function ScheduleScreen() {
                       ? `Sinkronkan sesi terkonfirmasi langsung ke Google Calendar akun ${auth.email ?? 'Google Anda'} tanpa duplikasi.`
                       : 'Hubungkan akun Google Anda untuk menyinkronkan jadwal belajar langsung ke Google Calendar.'}
                   </Text>
-                  <AppButton
-                    label={
-                      auth.googleCalendarToken
-                        ? syncingGoogleCalendar
-                          ? 'Menyinkronkan…'
-                          : 'Sinkron ke Google Calendar'
-                        : 'Hubungkan Google Calendar'
-                    }
-                    icon="calendar"
-                    secondary={!auth.googleCalendarToken}
-                    compact
-                    loading={syncingGoogleCalendar}
-                    disabled={locked || syncingGoogleCalendar}
-                    onPress={() => void handleSyncGoogleCalendar()}
-                  />
+                  {auth.googleCalendarToken ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      <View style={{ flex: 1, minWidth: 130 }}>
+                        <AppButton
+                          label={
+                            syncingGoogleCalendar
+                              ? 'Menyinkronkan…'
+                              : 'Sinkron ulang'
+                          }
+                          icon="refresh"
+                          compact
+                          loading={syncingGoogleCalendar}
+                          disabled={
+                            locked ||
+                            syncingGoogleCalendar ||
+                            cancelingGoogleCalendar
+                          }
+                          onPress={() => void handleSyncGoogleCalendar()}
+                        />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 130 }}>
+                        <AppButton
+                          label={
+                            cancelingGoogleCalendar
+                              ? 'Membatalkan…'
+                              : 'Batalkan sinkronisasi'
+                          }
+                          icon="x"
+                          secondary
+                          compact
+                          loading={cancelingGoogleCalendar}
+                          disabled={
+                            locked ||
+                            syncingGoogleCalendar ||
+                            cancelingGoogleCalendar
+                          }
+                          onPress={() => void handleCancelGoogleCalendarSync()}
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <AppButton
+                      label="Hubungkan Google Calendar"
+                      icon="calendar"
+                      secondary
+                      compact
+                      loading={syncingGoogleCalendar}
+                      disabled={locked || syncingGoogleCalendar}
+                      onPress={() => void handleSyncGoogleCalendar()}
+                    />
+                  )}
                 </PaperCard>
               ) : null}
 

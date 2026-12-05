@@ -22,7 +22,22 @@ export interface GoogleCalendarSyncResult {
   readonly total: number;
   readonly created: number;
   readonly updated: number;
+  readonly removed: number;
   readonly failed: number;
+}
+
+export interface GoogleCalendarClearResult {
+  readonly removed: number;
+  readonly failed: number;
+}
+
+interface GoogleCalendarEventSummary {
+  readonly id: string;
+  readonly extendedProperties?: {
+    readonly private?: {
+      readonly sessionId?: string;
+    };
+  };
 }
 
 /**
@@ -129,11 +144,114 @@ async function classifyGoogleError(
   );
 }
 
+async function listWaktuTugasEvents(
+  accessToken: string,
+  fetcher: typeof fetch,
+): Promise<GoogleCalendarEventSummary[]> {
+  const events: GoogleCalendarEventSummary[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const params = new URLSearchParams({
+      privateExtendedProperty: 'source=waktutugas',
+      maxResults: '250',
+      singleEvents: 'false',
+    });
+    if (pageToken) {
+      params.set('pageToken', pageToken);
+    }
+
+    let res: Response;
+    try {
+      res = await fetcher(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
+    } catch {
+      throw new GoogleCalendarSyncError(
+        'network',
+        'Tidak dapat terhubung ke Google Calendar. Periksa koneksi internet Anda.',
+      );
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      throw await classifyGoogleError(res.status, res);
+    }
+    if (!res.ok) {
+      throw await classifyGoogleError(res.status, res);
+    }
+
+    const body = (await res.json()) as {
+      items?: GoogleCalendarEventSummary[];
+      nextPageToken?: string;
+    };
+    if (Array.isArray(body.items)) {
+      events.push(...body.items);
+    }
+    pageToken = body.nextPageToken;
+  } while (pageToken);
+
+  return events;
+}
+
+async function deleteCalendarEvent(
+  accessToken: string,
+  eventId: string,
+  fetcher: typeof fetch,
+): Promise<boolean> {
+  let res: Response;
+  try {
+    res = await fetcher(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+  } catch {
+    throw new GoogleCalendarSyncError(
+      'network',
+      'Tidak dapat terhubung ke Google Calendar. Periksa koneksi internet Anda.',
+    );
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    throw await classifyGoogleError(res.status, res);
+  }
+  return res.ok || res.status === 404 || res.status === 410;
+}
+
+export async function removeSyncedGoogleCalendarEvents(params: {
+  accessToken: string;
+  fetcher?: typeof fetch;
+}): Promise<GoogleCalendarClearResult> {
+  const { accessToken, fetcher = fetch } = params;
+  const existing = await listWaktuTugasEvents(accessToken, fetcher);
+  let removed = 0;
+  let failed = 0;
+
+  for (const ev of existing) {
+    if (!ev.id) continue;
+    const ok = await deleteCalendarEvent(accessToken, ev.id, fetcher);
+    if (ok) {
+      removed += 1;
+    } else {
+      failed += 1;
+    }
+  }
+
+  return { removed, failed };
+}
+
 export async function syncSessionsToGoogleCalendar(params: {
   accessToken: string;
   sessions: readonly PlannerSession[];
   taskById: (taskId: string) => Task | undefined;
   now?: Date;
+  cleanStale?: boolean;
   fetcher?: typeof fetch;
 }): Promise<GoogleCalendarSyncResult> {
   const {
@@ -141,15 +259,19 @@ export async function syncSessionsToGoogleCalendar(params: {
     sessions,
     taskById,
     now = new Date(),
+    cleanStale = true,
     fetcher = fetch,
   } = params;
 
   const upcoming = sessions.filter(
     (s) => s.status === 'planned' && s.endsAt.getTime() > now.getTime(),
   );
+  const activeEventIds = new Set(upcoming.map((s) => toGoogleCalendarEventId(s.id)));
+  const activeSessionIds = new Set(upcoming.map((s) => s.id));
 
   let created = 0;
   let updated = 0;
+  let removed = 0;
   let failed = 0;
 
   const headers = {
@@ -232,10 +354,33 @@ export async function syncSessionsToGoogleCalendar(params: {
     failed += 1;
   }
 
+  if (cleanStale) {
+    try {
+      const existing = await listWaktuTugasEvents(accessToken, fetcher);
+      for (const ev of existing) {
+        if (!ev.id) continue;
+        const evSessionId = ev.extendedProperties?.private?.sessionId;
+        const stillActive =
+          activeEventIds.has(ev.id) ||
+          (evSessionId ? activeSessionIds.has(evSessionId) : false);
+        if (!stillActive) {
+          const ok = await deleteCalendarEvent(accessToken, ev.id, fetcher);
+          if (ok) removed += 1;
+          else failed += 1;
+        }
+      }
+    } catch (err) {
+      if (err instanceof GoogleCalendarSyncError) {
+        throw err;
+      }
+    }
+  }
+
   return {
     total: upcoming.length,
     created,
     updated,
+    removed,
     failed,
   };
 }
