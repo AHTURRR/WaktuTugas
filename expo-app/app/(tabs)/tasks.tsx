@@ -207,6 +207,7 @@ export default function TasksScreen() {
     null,
   );
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [taskTab, setTaskTab] = useState<'active' | 'completed' | 'all'>('active');
 
   const now = planner.now;
   const todayParts = toWibParts(now);
@@ -477,6 +478,52 @@ export default function TasksScreen() {
           </PaperCard>
         ) : null}
 
+        {allTasks.length > 0 ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: 999,
+              padding: 4,
+              gap: 4,
+              marginBottom: AppLayout.space12,
+            }}
+          >
+            {(
+              [
+                { id: 'active', label: `Aktif (${allTasks.length - completedTotal})` },
+                { id: 'completed', label: `Selesai (${completedTotal})` },
+                { id: 'all', label: `Semua (${allTasks.length})` },
+              ] as const
+            ).map((tab) => {
+              const selected = taskTab === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  onPress={() => setTaskTab(tab.id)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    backgroundColor: selected ? colors.panel : 'transparent',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color: selected ? colors.onPanel : colors.inkSecondary,
+                    }}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
         {allTasks.length === 0 && planner.isPending ? (
           <ListCardSkeleton rows={4} />
         ) : allTasks.length === 0 && !planner.isPending ? (
@@ -502,7 +549,13 @@ export default function TasksScreen() {
             }
           />
         ) : (
-          (['overdue', 'today', 'upcoming', 'completed'] as GroupKey[]).map(
+          (
+            (taskTab === 'active'
+              ? ['overdue', 'today', 'upcoming']
+              : taskTab === 'completed'
+                ? ['completed']
+                : ['overdue', 'today', 'upcoming', 'completed']) as GroupKey[]
+          ).map(
             (key) => {
               const items = groups[key];
               if (items.length === 0) return null;

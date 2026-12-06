@@ -1182,13 +1182,13 @@ export const uiTextStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: AppLayout.page,
-    paddingTop: AppLayout.space16,
+    paddingHorizontal: AppLayout.space16,
+    paddingTop: AppLayout.space12,
     alignItems: 'center',
   },
   scrollContentDesktop: {
-    paddingHorizontal: 32,
-    paddingTop: 28,
+    paddingHorizontal: 28,
+    paddingTop: 20,
   },
   constrained: {
     width: '100%',
@@ -1209,15 +1209,15 @@ const styles = StyleSheet.create({
   },
   kpiRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: AppLayout.space16,
+    gap: 8,
+    marginBottom: AppLayout.space12,
   },
   kpiTile: {
     flex: 1,
     borderRadius: AppLayout.miniCardRadius,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     minWidth: 0,
   },
   kpiTopRow: {
@@ -1225,7 +1225,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 6,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   kpiIconCircle: {
     width: 28,
@@ -1291,9 +1291,9 @@ const styles = StyleSheet.create({
   sessionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
   },
   sessionTimeBadge: {
     minWidth: 74,
@@ -1341,8 +1341,8 @@ const styles = StyleSheet.create({
   focusPanel: {
     borderRadius: AppLayout.panelRadius,
     borderWidth: 1,
-    padding: AppLayout.section,
-    marginBottom: AppLayout.space16,
+    padding: 18,
+    marginBottom: AppLayout.space12,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1441,8 +1441,8 @@ const styles = StyleSheet.create({
   paperCard: {
     borderRadius: AppLayout.radius,
     borderWidth: 1,
-    padding: AppLayout.space16,
-    marginBottom: AppLayout.space12,
+    padding: 14,
+    marginBottom: 10,
   },
   paperCardLightShadow: {
     shadowColor: '#0F172A',
