@@ -300,11 +300,12 @@ export function FocusPanel({
         Platform.OS === 'web'
           ? ({
               backgroundImage: isDark
-                ? 'linear-gradient(135deg, #091324 0%, #0D2240 48%, #0E3B4A 82%, #0D4B45 100%)'
-                : 'linear-gradient(135deg, #07152B 0%, #0B2D5C 48%, #0B5563 82%, #0F766E 100%)',
+                ? 'linear-gradient(135deg, #171638 0%, #272B78 52%, #131229 100%)'
+                : 'linear-gradient(135deg, #3B49FF 0%, #2B36E0 58%, #1A1B4B 100%)',
               boxShadow: isDark
-                ? '0 16px 36px rgba(0, 0, 0, 0.45)'
-                : '0 16px 34px rgba(11, 45, 92, 0.24)',
+                ? '0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
+                : '0 18px 36px rgba(59, 73, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+              backdropFilter: 'blur(18px) saturate(160%)',
             } as unknown as ViewStyle)
           : null,
       ]}
@@ -511,6 +512,17 @@ export function PaperCard({
           backgroundColor: color ?? colors.surface,
           borderColor: borderColor ?? colors.border,
         },
+        Platform.OS === 'web' && !color
+          ? ({
+              backgroundColor: isDark
+                ? 'rgba(23, 22, 49, 0.86)'
+                : 'rgba(255, 255, 255, 0.88)',
+              backdropFilter: 'blur(18px) saturate(160%)',
+              boxShadow: isDark
+                ? '0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                : '0 10px 26px rgba(19, 18, 41, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+            } as unknown as ViewStyle)
+          : null,
         style,
       ]}
     >

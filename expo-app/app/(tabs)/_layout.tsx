@@ -99,13 +99,13 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
         <View
           style={[
             styles.navIconWrap,
-            isFocused && { backgroundColor: colors.primarySoft },
+            isFocused && { backgroundColor: 'rgba(255, 212, 38, 0.16)' },
           ]}
         >
           <DesignIcon
             name={iconName}
             size={20}
-            color={isFocused ? colors.primary : colors.onNav}
+            color={isFocused ? colors.accent : colors.onNav}
             filled={isFocused}
           />
         </View>
@@ -114,7 +114,7 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
           style={[
             styles.navLabel,
             {
-              color: isFocused ? colors.ink : colors.onNav,
+              color: isFocused ? colors.accent : colors.onNav,
               fontWeight: isFocused ? '700' : '500',
             },
           ]}
@@ -127,48 +127,64 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
-        styles.bottomBar,
-        !isDark && styles.bottomBarLightShadow,
+        styles.bottomBarWrap,
         {
-          backgroundColor: colors.nav,
-          borderTopColor: colors.border,
-          paddingBottom: Math.max(10, insets.bottom),
+          paddingBottom: Math.max(12, insets.bottom + 4),
+          backgroundColor: colors.canvas,
         },
       ]}
     >
-      <View style={styles.bottomBarInner}>
-        {renderTab(0)}
-        {renderTab(1)}
+      <View
+        style={[
+          styles.bottomBar,
+          {
+            backgroundColor: colors.nav,
+            borderColor: 'rgba(255, 255, 255, 0.14)',
+          },
+          Platform.OS === 'web'
+            ? ({
+                backgroundColor: isDark
+                  ? 'rgba(22, 21, 48, 0.88)'
+                  : 'rgba(19, 18, 41, 0.92)',
+                backdropFilter: 'blur(24px) saturate(180%)',
+                boxShadow:
+                  '0 14px 36px rgba(19, 18, 41, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
+              } as unknown as ViewStyle)
+            : styles.bottomBarLightShadow,
+        ]}
+      >
+        <View style={styles.bottomBarInner}>
+          {renderTab(0)}
+          {renderTab(1)}
 
-        <View style={styles.fabSlot}>
-          <Pressable
-            onPress={() => router.push('/task/new')}
-            accessibilityRole="button"
-            accessibilityLabel="Tambah tugas baru"
-            style={({ pressed }) => [
-              styles.centerFab,
-              {
-                backgroundColor: colors.primary,
-                transform: pressed ? [{ scale: 0.94 }] : undefined,
-              },
-              Platform.OS === 'web'
-                ? ({
-                    cursor: 'pointer',
-                    backgroundImage: `linear-gradient(135deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 55%, ${colors.gradientEnd} 100%)`,
-                    boxShadow: isDark
-                      ? '0 8px 22px rgba(56, 189, 248, 0.25)'
-                      : '0 8px 20px rgba(11, 94, 215, 0.28)',
-                  } as unknown as ViewStyle)
-                : null,
-            ]}
-          >
-            <DesignIcon name="plus" size={24} color={colors.onPrimary} />
-          </Pressable>
+          <View style={styles.fabSlot}>
+            <Pressable
+              onPress={() => router.push('/task/new')}
+              accessibilityRole="button"
+              accessibilityLabel="Tambah tugas baru"
+              style={({ pressed }) => [
+                styles.centerFab,
+                {
+                  backgroundColor: colors.accent,
+                  transform: pressed ? [{ scale: 0.93 }] : undefined,
+                },
+                Platform.OS === 'web'
+                  ? ({
+                      cursor: 'pointer',
+                      boxShadow: '0 8px 22px rgba(255, 212, 38, 0.42)',
+                    } as unknown as ViewStyle)
+                  : null,
+              ]}
+            >
+              <DesignIcon name="plus" size={24} color={colors.onAccent} />
+            </Pressable>
+          </View>
+
+          {renderTab(2)}
+          {renderTab(3)}
         </View>
-
-        {renderTab(2)}
-        {renderTab(3)}
       </View>
     </View>
   );
@@ -483,58 +499,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bottomBarWrap: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    alignItems: 'center',
+  },
   bottomBar: {
-    borderTopWidth: 1,
-    paddingTop: 8,
-    paddingHorizontal: 8,
+    width: '100%',
+    maxWidth: 460,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
   },
   bottomBarLightShadow: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 8,
+    shadowColor: '#131229',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    elevation: 10,
   },
   bottomBarInner: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-around',
-    maxWidth: 520,
     width: '100%',
-    alignSelf: 'center',
   },
   navSlot: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
-    gap: 3,
+    minHeight: 44,
+    gap: 2,
   },
   navIconWrap: {
-    width: 40,
-    height: 30,
-    borderRadius: 10,
+    width: 38,
+    height: 28,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navLabel: {
     fontFamily: AppFonts.sans,
-    fontSize: 10.5,
-    lineHeight: 13,
+    fontSize: 10,
+    lineHeight: 12,
   },
   fabSlot: {
-    width: 66,
+    width: 58,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -20,
   },
   centerFab: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 8,
+    elevation: 6,
   },
   sidebar: {
     width: AppLayout.sidebarWidth,
