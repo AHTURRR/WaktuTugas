@@ -17,8 +17,8 @@ import {
   uiTextStyles,
 } from '../src/components/ui';
 import {
-  fetchEmailReminderEnabled,
-  saveEmailReminderEnabled,
+  fetchEmailReminderPrefs,
+  saveEmailReminderPrefs,
 } from '../src/data/emailReminderApi';
 import { ALLOWED_REMINDER_LEAD_MINUTES } from '../src/data/localReminderService';
 import { timeLabel } from '../src/planner/time';
@@ -42,18 +42,23 @@ export default function AccountScreen() {
 
   const prefs = planner.localReminderPrefs;
   const [emailReminderEnabled, setEmailReminderEnabled] = useState(false);
+  const [morningBriefEnabled, setMorningBriefEnabled] = useState(true);
   const [emailReminderBusy, setEmailReminderBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
     if (!auth.signedIn || !auth.isCloud || !auth.client || !auth.userId) {
       setEmailReminderEnabled(false);
+      setMorningBriefEnabled(true);
       return;
     }
     setEmailReminderBusy(true);
-    fetchEmailReminderEnabled(auth.client, auth.userId)
-      .then((enabled) => {
-        if (active) setEmailReminderEnabled(enabled);
+    fetchEmailReminderPrefs(auth.client, auth.userId)
+      .then((res) => {
+        if (active) {
+          setEmailReminderEnabled(res.enabled);
+          setMorningBriefEnabled(res.morningBriefEnabled);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -64,26 +69,23 @@ export default function AccountScreen() {
     };
   }, [auth.signedIn, auth.isCloud, auth.client, auth.userId]);
 
-  const handleToggleEmailReminder = async (nextValue: boolean) => {
+  const handleSaveEmailPrefs = async (next: {
+    enabled: boolean;
+    morningBriefEnabled: boolean;
+  }, toastMsg: string) => {
     if (!auth.client || !auth.userId || emailReminderBusy) return;
-    const prevValue = emailReminderEnabled;
-    setEmailReminderEnabled(nextValue);
+    const prev = { enabled: emailReminderEnabled, morningBriefEnabled };
+    setEmailReminderEnabled(next.enabled);
+    setMorningBriefEnabled(next.morningBriefEnabled);
     setEmailReminderBusy(true);
     try {
-      const saved = await saveEmailReminderEnabled(
-        auth.client,
-        auth.userId,
-        nextValue,
-      );
-      setEmailReminderEnabled(saved);
-      showToast({
-        message: saved
-          ? 'Pengingat tenggat lewat email diaktifkan'
-          : 'Pengingat tenggat lewat email dinonaktifkan',
-        tone: 'success',
-      });
+      const saved = await saveEmailReminderPrefs(auth.client, auth.userId, next);
+      setEmailReminderEnabled(saved.enabled);
+      setMorningBriefEnabled(saved.morningBriefEnabled);
+      showToast({ message: toastMsg, tone: 'success' });
     } catch {
-      setEmailReminderEnabled(prevValue);
+      setEmailReminderEnabled(prev.enabled);
+      setMorningBriefEnabled(prev.morningBriefEnabled);
       showToast({
         message: 'Gagal menyimpan pengingat email. Coba lagi.',
         tone: 'warning',
@@ -292,10 +294,56 @@ export default function AccountScreen() {
               <Switch
                 value={emailReminderEnabled}
                 disabled={emailReminderBusy}
-                onValueChange={(v) => void handleToggleEmailReminder(v)}
+                onValueChange={(v) =>
+                  void handleSaveEmailPrefs(
+                    { enabled: v, morningBriefEnabled },
+                    v
+                      ? 'Pengingat tenggat lewat email diaktifkan'
+                      : 'Pengingat tenggat lewat email dinonaktifkan',
+                  )
+                }
                 trackColor={{ false: colors.border, true: colors.primary }}
               />
             </View>
+            {emailReminderEnabled ? (
+              <>
+                <Divider />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
+                      Morning Brief 07.00 WIB
+                    </Text>
+                    <Text
+                      style={[
+                        uiTextStyles.bodySmall,
+                        { color: colors.inkSecondary, marginTop: 2 },
+                      ]}
+                    >
+                      Ringkasan sesi hari ini, tugas paling mendesak, dan catatan lanjut terakhir tiap pagi.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={morningBriefEnabled}
+                    disabled={emailReminderBusy}
+                    onValueChange={(v) =>
+                      void handleSaveEmailPrefs(
+                        { enabled: emailReminderEnabled, morningBriefEnabled: v },
+                        v
+                          ? 'Morning Brief 07.00 WIB diaktifkan'
+                          : 'Morning Brief 07.00 WIB dinonaktifkan',
+                      )
+                    }
+                    trackColor={{ false: colors.border, true: colors.primary }}
+                  />
+                </View>
+              </>
+            ) : null}
           </PaperCard>
         </>
       ) : null}
