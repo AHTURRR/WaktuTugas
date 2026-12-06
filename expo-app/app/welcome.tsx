@@ -796,7 +796,7 @@ export default function WelcomeScreen() {
   // =========================================================================
   return (
     <PageContent wide>
-      {/* Floating iOS 27 Glass Navbar */}
+      {/* Solid Clean Navbar */}
       <View
         style={[
           styles.desktopNav,
@@ -804,16 +804,6 @@ export default function WelcomeScreen() {
             backgroundColor: colors.surface,
             borderColor: colors.border,
           },
-          Platform.OS === 'web'
-            ? ({
-                backgroundColor: isDark
-                  ? 'rgba(23, 22, 49, 0.82)'
-                  : 'rgba(255, 255, 255, 0.84)',
-                backdropFilter: 'blur(20px) saturate(180%)',
-                boxShadow:
-                  '0 8px 28px rgba(19, 18, 41, 0.06), inset 0 1px 0 rgba(255,255,255,0.85)',
-              } as unknown as ViewStyle)
-            : null,
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -1046,24 +1036,15 @@ export default function WelcomeScreen() {
           </View>
         </View>
 
-        {/* Interactive iOS 27 Frosted Glass Preview Card */}
+        {/* Solid Crisp Preview Card */}
         <View style={{ flex: 0.95 }}>
           <View
-            style={[
-              {
-                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                borderRadius: 24,
-                padding: 18,
-                gap: 14,
-              },
-              Platform.OS === 'web'
-                ? ({
-                    backdropFilter: 'blur(22px) saturate(180%)',
-                    boxShadow:
-                      '0 18px 40px rgba(19, 18, 41, 0.24), inset 0 1px 0 rgba(255,255,255,1)',
-                  } as unknown as ViewStyle)
-                : null,
-            ]}
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 24,
+              padding: 18,
+              gap: 14,
+            }}
           >
             {/* Segmented Pill Toggle (Midnight + Butter Yellow active!) */}
             <View

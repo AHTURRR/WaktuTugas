@@ -41,25 +41,14 @@ export function PageContent({
   refreshControl?: React.ReactElement<React.ComponentProps<typeof ScrollView>['refreshControl'] extends infer R ? (R extends React.ReactElement<infer P> ? P : never) : never>;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const isDesktop = useIsDesktopWeb();
   const maxWidth =
     wide && isDesktop ? AppLayout.webContentWidth : AppLayout.contentWidth;
   return (
     <KeyboardAvoidingView
-      style={[
-        styles.flex,
-        { backgroundColor: colors.canvas },
-        Platform.OS === 'web'
-          ? ({
-              backgroundImage: isDark
-                ? 'radial-gradient(circle at 12% 8%, rgba(59, 73, 255, 0.28) 0%, transparent 42%), radial-gradient(circle at 88% 26%, rgba(255, 118, 184, 0.16) 0%, transparent 44%), radial-gradient(circle at 50% 92%, rgba(255, 212, 38, 0.14) 0%, transparent 46%)'
-                : 'radial-gradient(circle at 12% 6%, rgba(59, 73, 255, 0.16) 0%, transparent 42%), radial-gradient(circle at 90% 28%, rgba(255, 182, 222, 0.28) 0%, transparent 44%), radial-gradient(circle at 22% 88%, rgba(255, 212, 38, 0.18) 0%, transparent 46%), radial-gradient(circle at 82% 84%, rgba(167, 243, 208, 0.22) 0%, transparent 42%)',
-              backgroundAttachment: 'fixed',
-            } as unknown as ViewStyle)
-          : null,
-      ]}
+      style={[styles.flex, { backgroundColor: colors.canvas }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -163,20 +152,6 @@ export function KpiStrip({
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
               },
-              Platform.OS === 'web'
-                ? ({
-                    backgroundColor: isDark
-                      ? 'rgba(24, 23, 52, 0.58)'
-                      : 'rgba(255, 255, 255, 0.64)',
-                    borderColor: isDark
-                      ? 'rgba(255, 255, 255, 0.14)'
-                      : 'rgba(255, 255, 255, 0.85)',
-                    backdropFilter: 'blur(22px) saturate(190%)',
-                    boxShadow: isDark
-                      ? '0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
-                      : '0 8px 24px rgba(19, 18, 41, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 0.92)',
-                  } as unknown as ViewStyle)
-                : null,
             ]}
           >
             <View style={styles.kpiTopRow}>
@@ -324,13 +299,10 @@ export function FocusPanel({
         },
         Platform.OS === 'web'
           ? ({
-              backgroundImage: isDark
-                ? 'linear-gradient(135deg, #171638 0%, #272B78 52%, #131229 100%)'
-                : 'linear-gradient(135deg, #3B49FF 0%, #2B36E0 58%, #1A1B4B 100%)',
+              backgroundColor: isDark ? colors.panel : colors.primary,
               boxShadow: isDark
-                ? '0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
-                : '0 18px 36px rgba(59, 73, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
-              backdropFilter: 'blur(18px) saturate(160%)',
+                ? '0 14px 30px rgba(0, 0, 0, 0.4)'
+                : '0 14px 28px rgba(59, 73, 255, 0.22)',
             } as unknown as ViewStyle)
           : null,
       ]}
@@ -537,22 +509,6 @@ export function PaperCard({
           backgroundColor: color ?? colors.surface,
           borderColor: borderColor ?? colors.border,
         },
-        Platform.OS === 'web' && !color
-          ? ({
-              backgroundColor: isDark
-                ? 'rgba(24, 23, 52, 0.58)'
-                : 'rgba(255, 255, 255, 0.64)',
-              borderColor:
-                borderColor ??
-                (isDark
-                  ? 'rgba(255, 255, 255, 0.14)'
-                  : 'rgba(255, 255, 255, 0.85)'),
-              backdropFilter: 'blur(24px) saturate(190%)',
-              boxShadow: isDark
-                ? '0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
-                : '0 12px 30px rgba(19, 18, 41, 0.07), inset 0 1.5px 0 rgba(255, 255, 255, 0.92)',
-            } as unknown as ViewStyle)
-          : null,
         style,
       ]}
     >
@@ -685,7 +641,7 @@ export function AppButton({
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const isDisabled = disabled || loading || !onPress;
 
   const fill = destructive
@@ -740,23 +696,7 @@ export function AppButton({
         },
         highlighted && !isDisabled && Platform.OS === 'web'
           ? ({
-              backgroundImage: 'linear-gradient(180deg, #FFE45E 0%, #FFD426 100%)',
-              boxShadow:
-                '0 10px 24px rgba(255, 212, 38, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.72)',
-            } as unknown as ViewStyle)
-          : null,
-        secondary && !isDisabled && Platform.OS === 'web'
-          ? ({
-              backgroundColor: isDark
-                ? 'rgba(255, 255, 255, 0.12)'
-                : 'rgba(255, 255, 255, 0.68)',
-              borderColor: isDark
-                ? 'rgba(255, 255, 255, 0.22)'
-                : 'rgba(255, 255, 255, 0.85)',
-              backdropFilter: 'blur(16px) saturate(180%)',
-              boxShadow: isDark
-                ? '0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-                : '0 4px 14px rgba(19, 18, 41, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
+              boxShadow: '0 6px 16px rgba(255, 212, 38, 0.35)',
             } as unknown as ViewStyle)
           : null,
         style,

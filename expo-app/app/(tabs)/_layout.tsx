@@ -139,20 +139,11 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
       <View
         style={[
           styles.bottomBar,
+          styles.bottomBarLightShadow,
           {
             backgroundColor: colors.nav,
-            borderColor: 'rgba(255, 255, 255, 0.14)',
+            borderColor: colors.panelMuted,
           },
-          Platform.OS === 'web'
-            ? ({
-                backgroundColor: isDark
-                  ? 'rgba(22, 21, 48, 0.88)'
-                  : 'rgba(19, 18, 41, 0.92)',
-                backdropFilter: 'blur(24px) saturate(180%)',
-                boxShadow:
-                  '0 14px 36px rgba(19, 18, 41, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
-              } as unknown as ViewStyle)
-            : styles.bottomBarLightShadow,
         ]}
       >
         <View style={styles.bottomBarInner}>

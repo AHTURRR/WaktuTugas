@@ -97,13 +97,6 @@ export function BottomSheet({
               paddingBottom: Math.max(20, insets.bottom + 12),
               transform: [{ translateY }],
             },
-            Platform.OS === "web"
-              ? ({
-                  backdropFilter: "blur(24px) saturate(180%)",
-                  boxShadow:
-                    "0 -12px 36px rgba(19, 18, 41, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
-                } as unknown as ViewStyle)
-              : null,
           ]}
         >
           <View
