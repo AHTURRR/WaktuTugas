@@ -8,6 +8,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { Link } from 'expo-router';
 import { DesignIcon } from '../src/components/DesignIcon';
 import {
   AppButton,
@@ -396,6 +397,45 @@ export default function LoginScreen() {
     <PageContent wide>
       <View style={{ marginTop: isDesktop ? 36 : 8 }}>
         <ResponsiveColumns primary={brandSide} secondary={authCardSide} />
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginTop: 20,
+            paddingBottom: 8,
+          }}
+        >
+          <Link
+            href="/privacy"
+            style={[
+              uiTextStyles.bodySmall,
+              {
+                color: colors.inkSecondary,
+                textDecorationLine: 'underline',
+              },
+            ]}
+          >
+            Kebijakan Privasi
+          </Link>
+          <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
+            ·
+          </Text>
+          <Link
+            href="/terms"
+            style={[
+              uiTextStyles.bodySmall,
+              {
+                color: colors.inkSecondary,
+                textDecorationLine: 'underline',
+              },
+            ]}
+          >
+            Ketentuan Layanan
+          </Link>
+        </View>
       </View>
     </PageContent>
   );
