@@ -722,7 +722,7 @@ export function AppButton({
               ? colors.outline
               : 'transparent',
           borderWidth: secondary || isDisabled ? 1 : 0,
-          transform: pressed && !isDisabled ? [{ scale: 0.97 }] : undefined,
+          transform: [{ scale: pressed && !isDisabled ? 0.97 : 1 }],
         },
         Platform.OS === 'web'
           ? ({

@@ -159,7 +159,7 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
                 styles.centerFab,
                 {
                   backgroundColor: colors.accent,
-                  transform: pressed ? [{ scale: 0.93 }] : undefined,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
                 },
                 Platform.OS === 'web'
                   ? ({
@@ -208,7 +208,7 @@ function DesktopWebSidebar() {
           styles.sidebarCta,
           {
             backgroundColor: pressed ? colors.primaryPressed : colors.primary,
-            transform: pressed ? [{ scale: 0.985 }] : undefined,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
           },
           Platform.OS === 'web'
             ? ({

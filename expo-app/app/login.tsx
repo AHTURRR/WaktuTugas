@@ -329,10 +329,12 @@ export default function LoginScreen() {
                   pending || !auth.isCloudConfigured
                     ? colors.border
                     : colors.outline,
-                transform:
-                  pressed && !pending && auth.isCloudConfigured
-                    ? [{ scale: 0.985 }]
-                    : undefined,
+                transform: [
+                  {
+                    scale:
+                      pressed && !pending && auth.isCloudConfigured ? 0.985 : 1,
+                  },
+                ],
               },
               Platform.OS === 'web'
                 ? ({
