@@ -34,31 +34,19 @@ const NAV_ITEMS: ReadonlyArray<{
 function BrandHeaderTitle() {
   const { colors } = useAppTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <BrandLogo size={36} style={{ marginRight: 10 }} />
-      <View>
-        <Text
-          style={{
-            fontFamily: AppFonts.sans,
-            fontWeight: '700',
-            fontSize: 17,
-            letterSpacing: -0.35,
-            color: colors.ink,
-          }}
-        >
-          WaktuTugas
-        </Text>
-        <Text
-          style={{
-            fontFamily: AppFonts.mono,
-            fontSize: 10,
-            color: colors.inkMuted,
-            letterSpacing: 0.5,
-          }}
-        >
-          PLANNER · WIB
-        </Text>
-      </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <BrandLogo size={26} style={{ borderWidth: 0 }} />
+      <Text
+        style={{
+          fontFamily: AppFonts.sans,
+          fontWeight: '800',
+          fontSize: 17,
+          letterSpacing: -0.35,
+          color: colors.ink,
+        }}
+      >
+        WaktuTugas
+      </Text>
     </View>
   );
 }
@@ -415,49 +403,52 @@ export default function TabsLayout() {
             headerShown: !isDesktop,
             headerStyle: { backgroundColor: colors.canvas },
             headerShadowVisible: false,
+            headerTitleAlign: 'center',
             headerTitle: () => <BrandHeaderTitle />,
+            headerLeft: () => (
+              <Pressable
+                onPress={() => setPreference(isDark ? 'light' : 'dark')}
+                accessibilityRole="button"
+                accessibilityLabel="Ubah tema"
+                style={[
+                  styles.headerIconBtn,
+                  {
+                    marginLeft: 16,
+                    backgroundColor: colors.surface,
+                    borderWidth: 0,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon
+                  name={isDark ? 'sun' : 'moon'}
+                  size={18}
+                  color={colors.ink}
+                  filled
+                />
+              </Pressable>
+            ),
             headerRight: () => (
-              <View style={styles.headerActions}>
-                <Pressable
-                  onPress={() => setPreference(isDark ? 'light' : 'dark')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ubah tema"
-                  style={[
-                    styles.headerIconBtn,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                    Platform.OS === 'web'
-                      ? ({ cursor: 'pointer' } as ViewStyle)
-                      : null,
-                  ]}
-                >
-                  <DesignIcon
-                    name={isDark ? 'sun' : 'moon'}
-                    size={18}
-                    color={colors.ink}
-                    filled
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push('/account')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Akun Anda"
-                  style={[
-                    styles.headerIconBtn,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                    Platform.OS === 'web'
-                      ? ({ cursor: 'pointer' } as ViewStyle)
-                      : null,
-                  ]}
-                >
-                  <DesignIcon name="user" size={20} color={colors.ink} />
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={() => router.push('/account')}
+                accessibilityRole="button"
+                accessibilityLabel="Akun Anda"
+                style={[
+                  styles.headerIconBtn,
+                  {
+                    marginRight: 16,
+                    backgroundColor: colors.surface,
+                    borderWidth: 0,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon name="user" size={19} color={colors.ink} />
+              </Pressable>
             ),
           }}
         >
@@ -483,12 +474,16 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#131229',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   bottomBarWrap: {
     paddingHorizontal: 14,

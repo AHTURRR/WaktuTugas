@@ -1,10 +1,18 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, View, ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BrandLogo } from '../src/components/BrandLogo';
 import { DesignIcon } from '../src/components/DesignIcon';
 import { ToastProvider } from '../src/components/ToastProvider';
 import { AuthProvider, useAuth } from '../src/state/AuthContext';
@@ -40,9 +48,26 @@ function RootNavigator() {
           backgroundColor: colors.canvas,
           alignItems: 'center',
           justifyContent: 'center',
+          gap: 14,
         }}
       >
-        <ActivityIndicator size="large" color={colors.primary} />
+        <BrandLogo size={84} style={{ borderWidth: 0 }} />
+        <Text
+          style={{
+            fontFamily: AppFonts.sans,
+            fontSize: 22,
+            fontWeight: '800',
+            letterSpacing: -0.4,
+            color: colors.ink,
+          }}
+        >
+          WaktuTugas
+        </Text>
+        <ActivityIndicator
+          size="small"
+          color={colors.primary}
+          style={{ marginTop: 4 }}
+        />
       </View>
     );
   }
@@ -55,6 +80,7 @@ function RootNavigator() {
           headerStyle: { backgroundColor: colors.canvas },
           headerTintColor: colors.ink,
           headerShadowVisible: false,
+          headerTitleAlign: 'center',
           headerBackTitle: 'Kembali',
           headerLeft: () => (
             <Pressable

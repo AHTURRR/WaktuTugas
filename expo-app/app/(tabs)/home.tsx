@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, RefreshControl, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
+import { BrandLogo } from '../../src/components/BrandLogo';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { KpiSkeleton, ListCardSkeleton } from '../../src/components/SkeletonLoader';
@@ -1027,6 +1028,202 @@ export default function HomeScreen() {
         </>
       ) : isDesktop ? (
         <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
+      ) : tasks.length === 0 ? (
+        /* iOS-style Native Mobile New-User Dashboard (Clean, Centered, Zero Empty Clutter) */
+        <View style={{ paddingTop: 6, gap: 14 }}>
+          <View style={{ alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
+            <BrandLogo size={68} style={{ borderWidth: 0 }} />
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 24,
+                lineHeight: 30,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                color: colors.ink,
+                textAlign: 'center',
+              }}
+            >
+              {firstName ? `Halo, ${firstName}` : 'Selamat datang'}
+            </Text>
+            <Text
+              style={[
+                uiTextStyles.bodyMedium,
+                { color: colors.inkSecondary, textAlign: 'center' },
+              ]}
+            >
+              Belum ada tugas tercatat. Mulai atur jadwal belajarmu dalam 30 detik.
+            </Text>
+          </View>
+
+          {/* Primary Cobalt Quick-Start Card */}
+          <View
+            style={{
+              backgroundColor: colors.primary,
+              borderRadius: 24,
+              padding: 20,
+              overflow: 'hidden',
+              shadowColor: '#3B49FF',
+              shadowOffset: { width: 0, height: 8 },
+              shadowOpacity: 0.18,
+              shadowRadius: 18,
+              elevation: 4,
+            }}
+          >
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: -26,
+                right: -22,
+                width: 110,
+                height: 110,
+                borderRadius: 36,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                transform: [{ rotate: '16deg' }],
+              }}
+            />
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 12,
+                fontWeight: '700',
+                color: colors.accent,
+                letterSpacing: 0.6,
+                marginBottom: 4,
+              }}
+            >
+              REKOMENDASI UNTUK AKUN BARU
+            </Text>
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 20,
+                lineHeight: 26,
+                fontWeight: '800',
+                color: '#FFFFFF',
+                marginBottom: 6,
+              }}
+            >
+              Mulai Cepat 30 Detik
+            </Text>
+            <Text
+              style={[
+                uiTextStyles.bodySmall,
+                {
+                  color: 'rgba(255,255,255,0.86)',
+                  lineHeight: 19,
+                  marginBottom: 16,
+                },
+              ]}
+            >
+              Pilih jam kosong mingguan dan 1 tugas pertama, jadwal 14 hari langsung tersusun otomatis.
+            </Text>
+            <AppButton
+              label="Atur Jadwal Pertamaku"
+              icon="arrowRight"
+              highlighted
+              onPress={() => router.push('/setup')}
+            />
+          </View>
+
+          {/* iOS Inset Grouped List — 3 Quick Actions */}
+          <View>
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 12,
+                fontWeight: '700',
+                color: colors.inkMuted,
+                marginLeft: 12,
+                marginBottom: 6,
+                letterSpacing: 0.5,
+              }}
+            >
+              ATAU MULAI SATU PER SATU
+            </Text>
+            <PaperCard style={{ paddingVertical: 4, paddingHorizontal: 14 }}>
+              {(
+                [
+                  {
+                    icon: 'plus' as const,
+                    bg: colors.pastelIndigoBg,
+                    fg: colors.pastelIndigoFg,
+                    title: 'Tambah tugas pertama',
+                    sub: 'Catat judul, mata kuliah, dan deadline',
+                    onPress: () => router.push('/task/new'),
+                  },
+                  {
+                    icon: 'upload' as const,
+                    bg: colors.pastelSkyBg,
+                    fg: colors.pastelSkyFg,
+                    title: 'Impor tugas sekelas',
+                    sub: 'Tempel tautan atau kode dari grup WA kelas',
+                    onPress: () => router.push('/(tabs)/tasks'),
+                  },
+                  {
+                    icon: 'clock' as const,
+                    bg: colors.pastelGreenBg,
+                    fg: colors.pastelGreenFg,
+                    title: 'Atur jam kosong & kalender',
+                    sub: 'Tentukan jam luang atau tarik Google Calendar',
+                    onPress: () => router.push('/(tabs)/time'),
+                  },
+                ] as const
+              ).map((row, idx) => (
+                <View key={row.title}>
+                  <Pressable
+                    onPress={row.onPress}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: 12,
+                      gap: 12,
+                      opacity: pressed ? 0.72 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 12,
+                        backgroundColor: row.bg,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <DesignIcon name={row.icon} size={19} color={row.fg} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          uiTextStyles.bodyMedium,
+                          { color: colors.ink, fontWeight: '700' },
+                        ]}
+                      >
+                        {row.title}
+                      </Text>
+                      <Text
+                        style={[
+                          uiTextStyles.bodySmall,
+                          { color: colors.inkSecondary, marginTop: 1 },
+                        ]}
+                      >
+                        {row.sub}
+                      </Text>
+                    </View>
+                    <DesignIcon
+                      name="chevronRight"
+                      size={17}
+                      color={colors.inkMuted}
+                    />
+                  </Pressable>
+                  {idx < 2 ? <Divider /> : null}
+                </View>
+              ))}
+            </PaperCard>
+          </View>
+        </View>
       ) : (
         <>
           {heroAndKpi}

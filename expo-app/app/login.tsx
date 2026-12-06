@@ -11,6 +11,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { Link } from 'expo-router';
+import { BrandLogo } from '../src/components/BrandLogo';
 import { DesignIcon } from '../src/components/DesignIcon';
 import {
   AppButton,
@@ -452,7 +453,36 @@ export default function LoginScreen() {
             ← Kenalan dulu dengan WaktuTugas
           </Link>
         </View>
-        <ResponsiveColumns primary={brandSide} secondary={authCardSide} />
+        {isDesktop ? (
+          <ResponsiveColumns primary={brandSide} secondary={authCardSide} />
+        ) : (
+          <View style={{ gap: 16 }}>
+            <View style={{ alignItems: 'center', paddingTop: 8, gap: 8 }}>
+              <BrandLogo size={72} style={{ borderWidth: 0 }} />
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 26,
+                  fontWeight: '800',
+                  letterSpacing: -0.5,
+                  color: colors.ink,
+                  textAlign: 'center',
+                }}
+              >
+                WaktuTugas
+              </Text>
+              <Text
+                style={[
+                  uiTextStyles.bodyMedium,
+                  { color: colors.inkSecondary, textAlign: 'center' },
+                ]}
+              >
+                Masuk untuk menyusun jadwal tugas kuliahmu.
+              </Text>
+            </View>
+            {authCardSide}
+          </View>
+        )}
         <View
           style={{
             flexDirection: 'row',

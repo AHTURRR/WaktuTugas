@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandLogo } from '../src/components/BrandLogo';
 import { DesignIcon, DesignIconName } from '../src/components/DesignIcon';
 import {
   AppButton,
@@ -144,21 +145,11 @@ export default function WelcomeScreen() {
           paddingBottom: Math.max(18, insets.bottom + 10),
         }}
       >
-        {/* Top Bar */}
+        {/* Top Bar — Centered BrandLogo + WaktuTugas (iOS style) */}
         <View style={styles.mobileHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 11,
-                backgroundColor: YELLOW,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <DesignIcon name="clock" size={18} color={MIDNIGHT} />
-            </View>
+          <View style={{ width: 68 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <BrandLogo size={30} style={{ borderWidth: 0 }} />
             <Text
               style={{
                 fontFamily: AppFonts.sans,
@@ -172,32 +163,30 @@ export default function WelcomeScreen() {
             </Text>
           </View>
 
-          <Pressable
-            onPress={() => router.push('/login')}
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: isDarkBackdrop
-                ? 'rgba(255,255,255,0.28)'
-                : colors.border,
-              backgroundColor: isDarkBackdrop
-                ? 'rgba(255,255,255,0.12)'
-                : colors.surface,
-            }}
-          >
-            <Text
+          <View style={{ width: 68, alignItems: 'flex-end' }}>
+            <Pressable
+              onPress={() => router.push('/login')}
               style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 13,
-                fontWeight: '700',
-                color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
+                paddingHorizontal: 13,
+                paddingVertical: 7,
+                borderRadius: 999,
+                backgroundColor: isDarkBackdrop
+                  ? 'rgba(255,255,255,0.16)'
+                  : colors.surface,
               }}
             >
-              Masuk
-            </Text>
-          </Pressable>
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 13,
+                  fontWeight: '700',
+                  color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
+                }}
+              >
+                Masuk
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Step Progress Bars (reference style) */}
@@ -807,18 +796,7 @@ export default function WelcomeScreen() {
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              backgroundColor: YELLOW,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <DesignIcon name="clock" size={20} color={MIDNIGHT} />
-          </View>
+          <BrandLogo size={36} style={{ borderWidth: 0 }} />
           <Text
             style={{
               fontFamily: AppFonts.sans,
