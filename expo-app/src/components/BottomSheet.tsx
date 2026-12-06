@@ -97,6 +97,13 @@ export function BottomSheet({
               paddingBottom: Math.max(20, insets.bottom + 12),
               transform: [{ translateY }],
             },
+            Platform.OS === "web"
+              ? ({
+                  backdropFilter: "blur(24px) saturate(180%)",
+                  boxShadow:
+                    "0 -12px 36px rgba(19, 18, 41, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
+                } as unknown as ViewStyle)
+              : null,
           ]}
         >
           <View
@@ -142,15 +149,15 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(11, 27, 52, 0.48)",
+    backgroundColor: "rgba(19, 18, 41, 0.72)",
     justifyContent: "flex-end",
     alignItems: "center",
   },
   sheet: {
     width: "100%",
     maxWidth: 580,
-    borderTopLeftRadius: AppLayout.panelRadius,
-    borderTopRightRadius: AppLayout.panelRadius,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     borderWidth: 1,
     borderBottomWidth: 0,
     paddingHorizontal: AppLayout.page,

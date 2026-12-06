@@ -288,6 +288,126 @@ export default function HomeScreen() {
           },
         ]}
       />
+
+      {tasks.length > 0 ? (
+        (() => {
+          const doneCount = tasks.filter((t) => t.remainingMinutes === 0).length;
+          const urgentCount = overdue.length + todaySessions.length;
+          const totalMix = Math.max(1, doneCount + urgentCount + upcomingActive.length);
+          const donePct = Math.round((doneCount / totalMix) * 100);
+          const urgentPct = Math.round((urgentCount / totalMix) * 100);
+          const restPct = Math.max(0, 100 - donePct - urgentPct);
+          return (
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 6,
+                marginBottom: AppLayout.space12,
+              }}
+            >
+              <View
+                style={{
+                  flex: Math.max(1, donePct || 18),
+                  backgroundColor: colors.primary,
+                  borderRadius: 16,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#FFFFFF',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {donePct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: 'rgba(255,255,255,0.85)',
+                    marginTop: 2,
+                  }}
+                >
+                  Selesai
+                </Text>
+              </View>
+              <View
+                style={{
+                  flex: Math.max(1, urgentPct || 18),
+                  backgroundColor: '#FFD6EC',
+                  borderRadius: 16,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#131229',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {urgentPct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: '#4B2440',
+                    marginTop: 2,
+                  }}
+                >
+                  Hari ini
+                </Text>
+              </View>
+              <View
+                style={{
+                  flex: Math.max(1, restPct || 18),
+                  backgroundColor: colors.panel,
+                  borderRadius: 16,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#FFFFFF',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {restPct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: 'rgba(255,255,255,0.78)',
+                    marginTop: 2,
+                  }}
+                >
+                  Mendatang
+                </Text>
+              </View>
+            </View>
+          );
+        })()
+      ) : null}
     </>
   );
 
@@ -865,11 +985,11 @@ export default function HomeScreen() {
         <>
           {heroAndKpi}
 
-          {/* Mobile Compact Segmented Switcher — semua konten dalam 1 layar tanpa scroll panjang */}
+          {/* Mobile Compact Segmented Switcher — Midnight Pill + Butter Yellow active (reference style) */}
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: colors.surfaceMuted,
+              backgroundColor: colors.panel,
               borderRadius: 999,
               padding: 4,
               gap: 4,
@@ -893,15 +1013,15 @@ export default function HomeScreen() {
                     paddingVertical: 8,
                     borderRadius: 999,
                     alignItems: 'center',
-                    backgroundColor: selected ? colors.panel : 'transparent',
+                    backgroundColor: selected ? colors.accent : 'transparent',
                   }}
                 >
                   <Text
                     style={{
                       fontFamily: AppFonts.sans,
                       fontSize: 12.5,
-                      fontWeight: '700',
-                      color: selected ? colors.onPanel : colors.inkSecondary,
+                      fontWeight: '800',
+                      color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
                     }}
                   >
                     {tab.label}
