@@ -152,9 +152,24 @@ export function KpiStrip({
                 backgroundColor: colors.surface,
                 borderWidth: isDark ? 1 : 0,
                 borderColor: colors.border,
+                overflow: 'hidden',
               },
             ]}
           >
+            {/* Soft geometric corner shape accent (no stroke) */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                right: -14,
+                bottom: -14,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: iconBg,
+                opacity: isDark ? 0.35 : 0.7,
+              }}
+            />
             <View style={styles.kpiTopRow}>
               <View style={[styles.kpiIconCircle, { backgroundColor: iconBg }]}>
                 <DesignIcon
@@ -297,6 +312,10 @@ export function FocusPanel({
         {
           backgroundColor: isDark ? colors.panel : colors.primary,
           borderWidth: 0,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          borderBottomRightRadius: 28,
+          borderBottomLeftRadius: 12,
         },
         Platform.OS === 'web'
           ? ({
@@ -307,6 +326,46 @@ export function FocusPanel({
           : styles.paperCardLightShadow,
       ]}
     >
+      {/* Sculpted Geometric Shape Combo (Zero Strokes) */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: -36,
+          right: -28,
+          width: 148,
+          height: 148,
+          borderRadius: 48,
+          backgroundColor: 'rgba(255, 255, 255, 0.09)',
+          transform: [{ rotate: '18deg' }],
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          bottom: -34,
+          right: 26,
+          width: 112,
+          height: 54,
+          borderRadius: 27,
+          backgroundColor: 'rgba(255, 212, 38, 0.18)',
+          transform: [{ rotate: '-14deg' }],
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 24,
+          right: 112,
+          width: 18,
+          height: 18,
+          borderRadius: 9,
+          backgroundColor: 'rgba(255, 214, 236, 0.32)',
+        }}
+      />
+
       {/* Enlarged Floating WaktuTugas Logo in Top-Right Corner */}
       {useBrandLogo ? (
         <View pointerEvents="none" style={styles.heroLogoCorner}>
@@ -663,8 +722,13 @@ export function AppButton({
               ? colors.outline
               : 'transparent',
           borderWidth: secondary || isDisabled ? 1 : 0,
-          transform: pressed && !isDisabled ? [{ scale: 0.985 }] : undefined,
+          transform: pressed && !isDisabled ? [{ scale: 0.97 }] : undefined,
         },
+        Platform.OS === 'web'
+          ? ({
+              transition: 'transform 160ms ease, box-shadow 160ms ease',
+            } as unknown as ViewStyle)
+          : null,
         highlighted && !isDisabled && Platform.OS === 'web'
           ? ({
               boxShadow: '0 6px 16px rgba(255, 212, 38, 0.35)',

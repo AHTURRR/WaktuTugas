@@ -301,7 +301,7 @@ export default function HomeScreen() {
             <View
               style={{
                 flexDirection: 'row',
-                gap: 6,
+                gap: 4,
                 marginBottom: AppLayout.space12,
               }}
             >
@@ -309,11 +309,27 @@ export default function HomeScreen() {
                 style={{
                   flex: Math.max(1, donePct || 18),
                   backgroundColor: colors.primary,
-                  borderRadius: 16,
-                  paddingHorizontal: 10,
+                  borderTopLeftRadius: 22,
+                  borderBottomLeftRadius: 22,
+                  borderTopRightRadius: 8,
+                  borderBottomRightRadius: 8,
+                  paddingHorizontal: 12,
                   paddingVertical: 10,
+                  overflow: 'hidden',
                 }}
               >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: -12,
+                    right: -12,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                  }}
+                />
                 <Text
                   style={{
                     fontFamily: AppFonts.mono,
@@ -342,11 +358,25 @@ export default function HomeScreen() {
                 style={{
                   flex: Math.max(1, urgentPct || 18),
                   backgroundColor: '#FFD6EC',
-                  borderRadius: 16,
+                  borderRadius: 8,
                   paddingHorizontal: 10,
                   paddingVertical: 10,
+                  overflow: 'hidden',
                 }}
               >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    bottom: -14,
+                    right: -10,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(184, 20, 80, 0.08)',
+                    transform: [{ rotate: '20deg' }],
+                  }}
+                />
                 <Text
                   style={{
                     fontFamily: AppFonts.mono,
@@ -375,11 +405,27 @@ export default function HomeScreen() {
                 style={{
                   flex: Math.max(1, restPct || 18),
                   backgroundColor: colors.panel,
-                  borderRadius: 16,
-                  paddingHorizontal: 10,
+                  borderTopRightRadius: 22,
+                  borderBottomRightRadius: 22,
+                  borderTopLeftRadius: 8,
+                  borderBottomLeftRadius: 8,
+                  paddingHorizontal: 12,
                   paddingVertical: 10,
+                  overflow: 'hidden',
                 }}
               >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: -10,
+                    right: -10,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: 'rgba(255, 212, 38, 0.16)',
+                  }}
+                />
                 <Text
                   style={{
                     fontFamily: AppFonts.mono,
