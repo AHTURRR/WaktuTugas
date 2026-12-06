@@ -1,7 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BottomSheet } from '../../src/components/BottomSheet';
+import {
+  ClassShareSheetMode,
+  ClassTaskShareSheet,
+} from '../../src/components/ClassTaskShareSheet';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { ListCardSkeleton } from '../../src/components/SkeletonLoader';
@@ -49,6 +53,7 @@ const GROUP_META: Record<GroupKey, { label: string; tone: StatusTone }> = {
 export default function TasksScreen() {
   const planner = usePlanner();
   const router = useRouter();
+  const params = useLocalSearchParams<{ kelas?: string | string[] }>();
   const { colors } = useAppTheme();
   const { showToast } = useToast();
 
@@ -57,6 +62,91 @@ export default function TasksScreen() {
   const [quickMinutes, setQuickMinutes] = useState(60);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [classSheetVisible, setClassSheetVisible] = useState(false);
+  const [classSheetMode, setClassSheetMode] =
+    useState<ClassShareSheetMode>('import');
+  const [initialImportCode, setInitialImportCode] = useState<string | null>(
+    null,
+  );
+  const handledKelasParamRef = useRef<string | null>(null);
+
+  const openClassSheet = (mode: ClassShareSheetMode, code?: string | null) => {
+    setClassSheetMode(mode);
+    setInitialImportCode(code ?? null);
+    setClassSheetVisible(true);
+  };
+
+  useEffect(() => {
+    const rawParam = Array.isArray(params.kelas)
+      ? params.kelas[0]
+      : params.kelas;
+    if (!rawParam || !rawParam.trim()) return;
+    if (handledKelasParamRef.current === rawParam) return;
+    handledKelasParamRef.current = rawParam;
+    openClassSheet('import', rawParam);
+  }, [params.kelas]);
+
+  const handleImportClassTasks = async (
+    items: ReadonlyArray<{
+      title: string;
+      course: string | null;
+      deadline: Date;
+      remaining: number;
+      focusMode: FocusMode;
+      notes: string | null;
+    }>,
+  ): Promise<number> => {
+    if (planner.isOfflineSnapshot || items.length === 0) return 0;
+    let importedCount = 0;
+    for (const item of items) {
+      const rev = planner.getLatestRevision();
+      let ok = await planner.saveTask({
+        title: item.title,
+        course: item.course,
+        deadline: item.deadline,
+        remaining: item.remaining,
+        focusMode: item.focusMode,
+        notes: item.notes,
+        expectedRevision: rev,
+      });
+      if (!ok) {
+        const refreshedRev = planner.getLatestRevision();
+        if (refreshedRev !== rev) {
+          ok = await planner.saveTask({
+            title: item.title,
+            course: item.course,
+            deadline: item.deadline,
+            remaining: item.remaining,
+            focusMode: item.focusMode,
+            notes: item.notes,
+            expectedRevision: refreshedRev,
+          });
+        }
+      }
+      if (ok) importedCount += 1;
+    }
+    if (importedCount > 0) {
+      let rescheduled = false;
+      if (!planner.hasStartedPlanned) {
+        const pOk = await planner.generatePreview();
+        if (pOk) {
+          rescheduled = await planner.confirmSchedule();
+        }
+      }
+      showToast({
+        message: rescheduled
+          ? `${importedCount} tugas kelas diimpor & jadwal otomatis diperbarui!`
+          : `${importedCount} tugas kelas berhasil diimpor!`,
+        tone: 'success',
+      });
+    } else {
+      showToast({
+        message: 'Gagal mengimpor tugas kelas. Coba lagi sebentar.',
+        tone: 'warning',
+      });
+    }
+    return importedCount;
+  };
 
   const handleMarkTaskComplete = async (task: Task) => {
     if (completingTaskId || planner.isPending || planner.isOfflineSnapshot) {
@@ -237,25 +327,60 @@ export default function TasksScreen() {
               : `${allTasks.length - completedTotal} aktif · ${completedTotal} selesai · ${remainingMinutes} menit tersisa`
           }
           trailing={
-            allTasks.length > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Pressable
-                onPress={() => setFiltersExpanded((v) => !v)}
-                accessibilityLabel="Cari dan filter tugas"
+                onPress={() =>
+                  openClassSheet(
+                    allTasks.some((t) => t.remainingMinutes > 0)
+                      ? 'share'
+                      : 'import',
+                  )
+                }
+                accessibilityLabel="Bagikan atau impor tugas sekelas"
                 style={{
-                  padding: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
                   borderRadius: 12,
-                  backgroundColor: hasActiveFilter
-                    ? colors.primarySoft
-                    : colors.surfaceMuted,
+                  backgroundColor: colors.primarySoft,
                 }}
               >
-                <DesignIcon
-                  name={filtersExpanded || hasActiveFilter ? 'filter' : 'search'}
-                  size={20}
-                  color={hasActiveFilter ? colors.primary : colors.inkSecondary}
-                />
+                <DesignIcon name="upload" size={18} color={colors.primary} />
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: colors.primary, fontWeight: '700' },
+                  ]}
+                >
+                  Kelas
+                </Text>
               </Pressable>
-            ) : undefined
+              {allTasks.length > 0 ? (
+                <Pressable
+                  onPress={() => setFiltersExpanded((v) => !v)}
+                  accessibilityLabel="Cari dan filter tugas"
+                  style={{
+                    padding: 10,
+                    borderRadius: 12,
+                    backgroundColor: hasActiveFilter
+                      ? colors.primarySoft
+                      : colors.surfaceMuted,
+                  }}
+                >
+                  <DesignIcon
+                    name={
+                      filtersExpanded || hasActiveFilter ? 'filter' : 'search'
+                    }
+                    size={20}
+                    color={
+                      hasActiveFilter ? colors.primary : colors.inkSecondary
+                    }
+                  />
+                </Pressable>
+              ) : null}
+            </View>
           }
         />
 
@@ -357,7 +482,13 @@ export default function TasksScreen() {
         ) : allTasks.length === 0 && !planner.isPending ? (
           <EmptyState
             title="Belum ada tugas"
-            message="Tambahkan tugas pertama untuk mulai merencanakan tenggat dan waktu belajarmu."
+            message="Tambahkan tugas pertama untuk mulai merencanakan tenggat dan waktu belajarmu, atau impor langsung daftar tugas dari teman sekelas."
+            action={
+              <AppTextButton
+                label="Impor tugas sekelas"
+                onPress={() => openClassSheet('import')}
+              />
+            }
           />
         ) : filteredTasks.length === 0 && !planner.isPending ? (
           <EmptyState
@@ -727,6 +858,16 @@ export default function TasksScreen() {
           </View>
         </View>
       </BottomSheet>
+
+      <ClassTaskShareSheet
+        visible={classSheetVisible}
+        initialMode={classSheetMode}
+        initialImportCode={initialImportCode}
+        tasks={allTasks}
+        locked={locked}
+        onClose={() => setClassSheetVisible(false)}
+        onImportTasks={handleImportClassTasks}
+      />
 
       <ConfirmModal
         visible={deleteTarget !== null}
