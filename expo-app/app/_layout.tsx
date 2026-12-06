@@ -23,11 +23,11 @@ function RootNavigator() {
   useEffect(() => {
     if (auth.restoring) return;
     const first = segments[0];
-    const inLogin = first === 'login';
+    const inAuthGate = first === 'login' || first === 'welcome';
     const isPublicPage = first === 'privacy' || first === 'terms';
-    if (!auth.signedIn && !inLogin && !isPublicPage) {
-      router.replace('/login');
-    } else if (auth.signedIn && inLogin) {
+    if (!auth.signedIn && !inAuthGate && !isPublicPage) {
+      router.replace('/welcome');
+    } else if (auth.signedIn && inAuthGate) {
       router.replace('/(tabs)/home');
     }
   }, [auth.restoring, auth.signedIn, segments, router]);
@@ -94,6 +94,7 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
         <Stack.Screen
           name="login"
           options={{

@@ -5,7 +5,7 @@ import { useAuth } from '../src/state/AuthContext';
 export default function IndexRedirect() {
   const auth = useAuth();
   if (!auth.signedIn) {
-    return <Redirect href="/login" />;
+    return <Redirect href="/welcome" />;
   }
   return <Redirect href="/(tabs)/home" />;
 }

@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  AMBIENT_PRESETS,
+  AMBIENT_VOLUME_LEVELS,
+  AmbientPresetId,
+  AmbientSoundEngine,
+  isWebAudioSupported,
+} from '../../src/audio/ambientSoundEngine';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { useToast } from '../../src/components/ToastProvider';
 import {
@@ -60,7 +67,13 @@ export default function SessionScreen() {
   const [handoffNote, setHandoffNote] = useState(
     existingDraft?.handoffNote ?? '',
   );
-  const [rhythm, setRhythm] = useState<TimerRhythmId>('free');
+  const [rhythm, setRhythm] = useState<TimerRhythmId>('pomodoro25_5');
+  const [ambientPreset, setAmbientPreset] = useState<AmbientPresetId>('off');
+  const [ambientVolumeId, setAmbientVolumeId] = useState<'low' | 'mid' | 'high'>('mid');
+  const [chimeEnabled, setChimeEnabled] = useState(true);
+  const ambientEngineRef = useRef<AmbientSoundEngine | null>(null);
+  const prevBreakRef = useRef<boolean | null>(null);
+  const audioSupported = isWebAudioSupported();
   const [recordedSeconds, setRecordedSeconds] = useState<number | null>(
     existingDraft?.measuredFocusMinutes != null
       ? existingDraft.measuredFocusMinutes * 60
@@ -95,6 +108,48 @@ export default function SessionScreen() {
     return () => sub.remove();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      ambientEngineRef.current?.dispose();
+      ambientEngineRef.current = null;
+    };
+  }, []);
+
+  const ensureAmbientEngine = () => {
+    if (!ambientEngineRef.current) {
+      ambientEngineRef.current = new AmbientSoundEngine();
+    }
+    return ambientEngineRef.current;
+  };
+
+  const handleSelectAmbient = async (preset: AmbientPresetId) => {
+    if (!audioSupported && preset !== 'off') {
+      showToast({
+        message: 'Suara ambient tersedia di browser web (Web Audio API).',
+        tone: 'info',
+      });
+      return;
+    }
+    const engine = ensureAmbientEngine();
+    const vol =
+      AMBIENT_VOLUME_LEVELS.find((v) => v.id === ambientVolumeId)?.gain ?? 0.28;
+    const ok = await engine.play(preset, vol);
+    if (ok) {
+      setAmbientPreset(preset);
+    } else {
+      showToast({
+        message: 'Browser memblokir audio otomatis. Coba ketuk lagi untuk memulai.',
+        tone: 'warning',
+      });
+    }
+  };
+
+  const handleSelectVolume = (volId: 'low' | 'mid' | 'high') => {
+    setAmbientVolumeId(volId);
+    const vol = AMBIENT_VOLUME_LEVELS.find((v) => v.id === volId)?.gain ?? 0.28;
+    ambientEngineRef.current?.setVolume(vol);
+  };
+
   if (!session || !id) {
     return (
       <PageContent>
@@ -117,6 +172,37 @@ export default function SessionScreen() {
   // Read elapsed seconds (tick ensures re-evaluation every second)
   const elapsedSeconds = tick >= 0 ? planner.sessionTimerElapsedSeconds(id) : 0;
   const rhythmPhase = computeRhythmPhase(elapsedSeconds, rhythm);
+
+  useEffect(() => {
+    if (!isTimerRunning || rhythm === 'free') {
+      prevBreakRef.current = rhythmPhase.isBreak;
+      return;
+    }
+    if (
+      prevBreakRef.current !== null &&
+      prevBreakRef.current !== rhythmPhase.isBreak
+    ) {
+      if (chimeEnabled && audioSupported) {
+        void ensureAmbientEngine().playPhaseChime(
+          rhythmPhase.isBreak ? 'break' : 'focus',
+        );
+      }
+      showToast({
+        message: rhythmPhase.isBreak
+          ? 'Waktunya istirahat sejenak! Regangkan badan sebentar.'
+          : 'Istirahat selesai — kembali fokus ke tugasmu!',
+        tone: rhythmPhase.isBreak ? 'success' : 'info',
+      });
+    }
+    prevBreakRef.current = rhythmPhase.isBreak;
+  }, [
+    isTimerRunning,
+    rhythm,
+    rhythmPhase.isBreak,
+    chimeEnabled,
+    audioSupported,
+    showToast,
+  ]);
   const lastHandoff = task ? planner.latestHandoffNoteForTask(task.id) : null;
   const hasContext = Boolean(
     task && (task.notes || task.referenceUrl || lastHandoff),
@@ -464,12 +550,12 @@ export default function SessionScreen() {
               }
             />
 
-            {/* Timer Fokus Irama (F3 & F8) */}
+            {/* Studio Fokus: Pomodoro + Suara Ambient (F3 & F8) */}
             {session.status === 'planned' ? (
               <PaperCard>
                 <SectionHeader
-                  title="Timer fokus sesi"
-                  subtitle="Tetap akurat walau aplikasi ditutup atau perangkat sedang luring."
+                  title="Studio fokus & Pomodoro"
+                  subtitle="Atur irama fokus, suara ambient penenang, dan bel transisi istirahat."
                 />
                 <View
                   style={{
@@ -480,7 +566,7 @@ export default function SessionScreen() {
                   }}
                 >
                   {(
-                    ['free', 'pomodoro25_5', 'deep50_10'] as TimerRhythmId[]
+                    ['pomodoro25_5', 'deep50_10', 'free'] as TimerRhythmId[]
                   ).map((rid) => (
                     <SelectChip
                       key={rid}
@@ -493,21 +579,51 @@ export default function SessionScreen() {
 
                 <View
                   style={{
-                    backgroundColor: colors.surfaceMuted,
-                    borderRadius: 16,
-                    padding: 16,
+                    backgroundColor: rhythmPhase.isBreak
+                      ? colors.successBg
+                      : colors.surfaceMuted,
+                    borderRadius: 20,
+                    borderWidth: 1.5,
+                    borderColor: isTimerRunning
+                      ? rhythmPhase.isBreak
+                        ? colors.successInk
+                        : colors.primary
+                      : colors.border,
+                    paddingVertical: 20,
+                    paddingHorizontal: 16,
                     alignItems: 'center',
                     marginBottom: AppLayout.space12,
                   }}
                 >
+                  <View style={{ marginBottom: 8 }}>
+                    <StatusBadge
+                      label={
+                        isTimerRunning
+                          ? rhythmPhase.isBreak
+                            ? 'Sedang istirahat'
+                            : 'Sedang fokus'
+                          : isTimerActive
+                            ? 'Dijeda'
+                            : 'Siap mulai'
+                      }
+                      tone={
+                        rhythmPhase.isBreak
+                          ? 'success'
+                          : isTimerRunning
+                            ? 'info'
+                            : 'neutral'
+                      }
+                    />
+                  </View>
                   <Text
                     style={[
                       uiTextStyles.mono,
                       {
-                        fontSize: 34,
-                        lineHeight: 42,
+                        fontSize: 44,
+                        lineHeight: 52,
                         color: colors.ink,
-                        fontWeight: '700',
+                        fontWeight: '800',
+                        fontVariant: ['tabular-nums'],
                       },
                     ]}
                   >
@@ -540,7 +656,7 @@ export default function SessionScreen() {
                         borderWidth: 1,
                         borderColor: colors.border,
                         overflow: 'hidden',
-                        marginTop: 10,
+                        marginTop: 12,
                       }}
                     >
                       <View
@@ -556,6 +672,98 @@ export default function SessionScreen() {
                           borderRadius: 999,
                         }}
                       />
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* Suara Ambient */}
+                <View
+                  style={{
+                    backgroundColor: colors.surfaceMuted,
+                    borderRadius: AppLayout.miniCardRadius,
+                    padding: 12,
+                    marginBottom: AppLayout.space12,
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <DesignIcon
+                        name="bell"
+                        size={16}
+                        color={ambientPreset !== 'off' ? colors.primary : colors.inkSecondary}
+                      />
+                      <Text
+                        style={[
+                          uiTextStyles.bodySmall,
+                          { color: colors.ink, fontWeight: '700' },
+                        ]}
+                      >
+                        Suara ambient belajar
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setChimeEnabled((v) => !v)}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: chimeEnabled }}
+                    >
+                      <StatusBadge
+                        label={chimeEnabled ? 'Bel fase: Aktif' : 'Bel fase: Mati'}
+                        tone={chimeEnabled ? 'success' : 'neutral'}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {AMBIENT_PRESETS.map((preset) => (
+                      <SelectChip
+                        key={preset.id}
+                        label={preset.label}
+                        selected={ambientPreset === preset.id}
+                        onPress={() => void handleSelectAmbient(preset.id)}
+                      />
+                    ))}
+                  </View>
+
+                  {ambientPreset !== 'off' ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                      }}
+                    >
+                      <Text
+                        style={[
+                          uiTextStyles.bodySmall,
+                          { color: colors.inkSecondary },
+                        ]}
+                      >
+                        {
+                          AMBIENT_PRESETS.find((p) => p.id === ambientPreset)
+                            ?.shortDesc
+                        }
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {AMBIENT_VOLUME_LEVELS.map((lvl) => (
+                          <SelectChip
+                            key={lvl.id}
+                            label={lvl.label}
+                            selected={ambientVolumeId === lvl.id}
+                            onPress={() => handleSelectVolume(lvl.id)}
+                          />
+                        ))}
+                      </View>
                     </View>
                   ) : null}
                 </View>
@@ -620,6 +828,8 @@ export default function SessionScreen() {
                             disabled={timerBusy || !canClose}
                             onPress={async () => {
                               setTimerBusy(true);
+                              ambientEngineRef.current?.stop();
+                              setAmbientPreset('off');
                               const secs = await planner.finishSessionTimer(
                                 session.id,
                               );
@@ -654,6 +864,8 @@ export default function SessionScreen() {
                             disabled={timerBusy || !canClose}
                             onPress={async () => {
                               setTimerBusy(true);
+                              ambientEngineRef.current?.stop();
+                              setAmbientPreset('off');
                               const secs = await planner.finishSessionTimer(
                                 session.id,
                               );

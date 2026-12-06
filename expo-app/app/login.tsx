@@ -395,7 +395,21 @@ export default function LoginScreen() {
 
   return (
     <PageContent wide>
-      <View style={{ marginTop: isDesktop ? 36 : 8 }}>
+      <View style={{ marginTop: isDesktop ? 24 : 4 }}>
+        <View style={{ marginBottom: 14 }}>
+          <Link
+            href="/welcome"
+            style={[
+              uiTextStyles.bodySmall,
+              {
+                color: colors.primary,
+                fontWeight: '700',
+              },
+            ]}
+          >
+            ← Kenalan dulu dengan WaktuTugas
+          </Link>
+        </View>
         <ResponsiveColumns primary={brandSide} secondary={authCardSide} />
         <View
           style={{

@@ -32,6 +32,7 @@ import {
   dateTimeLabel,
   formatMinutesDuration,
   minutesBetween,
+  toWibParts,
 } from '../../src/planner/time';
 import {
   ZERO_GUILT_REST_LABEL,
@@ -156,6 +157,16 @@ export default function HomeScreen() {
     (hasTasks ? 1 : 0) + (hasWindows ? 1 : 0) + (hasSessions ? 1 : 0);
   const allTasksCompleted = tasks.length > 0 && active.length === 0;
 
+  const wibHour = toWibParts(planner.now).hour;
+  const greetingPrefix =
+    wibHour < 11
+      ? 'SELAMAT PAGI'
+      : wibHour < 15
+        ? 'SELAMAT SIANG'
+        : wibHour < 18
+          ? 'SELAMAT SORE'
+          : 'SELAMAT MALAM';
+
   const primaryColumn = (
     <>
       <FocusPanel
@@ -163,13 +174,13 @@ export default function HomeScreen() {
         eyebrow={
           nextSession
             ? started
-              ? 'SESI SEDANG BERLANGSUNG'
-              : 'SESI BERIKUTNYA'
+              ? 'STUDIO FOKUS · SEDANG BERLANGSUNG'
+              : 'STUDIO FOKUS · SESI BERIKUTNYA'
             : auth.isDemo
               ? 'MODE DEMO LOKAL'
               : firstName
-                ? `HALO, ${firstName.toUpperCase()}`
-                : 'RINGKASAN FOKUS'
+                ? `${greetingPrefix}, ${firstName.toUpperCase()}`
+                : greetingPrefix
         }
         icon={nextSession ? 'clock' : 'calendar'}
         title={
@@ -183,10 +194,10 @@ export default function HomeScreen() {
         }
         description={
           nextSession
-            ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB (${minutesBetween(nextSession.startsAt, nextSession.endsAt)} menit)`
+            ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB (${minutesBetween(nextSession.startsAt, nextSession.endsAt)} mnt) · Pomodoro & suara ambient siap`
             : active.length === 0
               ? !auth.isDemo && tasks.length === 0
-                ? 'Akun Anda siap digunakan. Tambahkan tugas pertama dan atur rentang belajar Anda.'
+                ? 'Akun Anda siap digunakan. Mulai dalam 30 detik untuk langsung menyusun jadwal 14 hari.'
                 : 'Tambahkan tugas atau atur rentang belajar untuk menyusun jadwal 14 hari.'
               : `Total ${formatMinutesDuration(totalRemaining)} sisa pengerjaan. Hitung pratinjau di Jadwal untuk menyusun sesi.`
         }
@@ -194,8 +205,8 @@ export default function HomeScreen() {
           <View style={isDesktop ? { alignSelf: 'flex-start' } : undefined}>
             {nextSession ? (
               <AppButton
-                label={started ? 'Catat progres sesi' : 'Mulai sesi fokus'}
-                icon="arrowRight"
+                label={started ? 'Catat progres sesi' : 'Buka Studio Fokus'}
+                icon="play"
                 highlighted
                 onPress={() => router.push(`/session/${nextSession.id}`)}
               />
