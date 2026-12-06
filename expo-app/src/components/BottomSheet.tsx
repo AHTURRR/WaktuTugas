@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -10,11 +10,11 @@ import {
   Text,
   View,
   ViewStyle,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppTheme } from '../theme/ThemeContext';
-import { AppFonts, AppLayout } from '../theme/tokens';
-import { DesignIcon } from './DesignIcon';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppTheme } from "../theme/ThemeContext";
+import { AppFonts, AppLayout } from "../theme/tokens";
+import { DesignIcon } from "./DesignIcon";
 
 export function BottomSheet({
   visible,
@@ -80,7 +80,7 @@ export function BottomSheet({
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -124,8 +124,8 @@ export function BottomSheet({
               style={[
                 styles.closeBtn,
                 { backgroundColor: colors.surfaceMuted },
-                Platform.OS === 'web'
-                  ? ({ cursor: 'pointer' } as ViewStyle)
+                Platform.OS === "web"
+                  ? ({ cursor: "pointer" } as ViewStyle)
                   : null,
               ]}
             >
@@ -142,12 +142,12 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(11, 27, 52, 0.48)',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
+    backgroundColor: "rgba(11, 27, 52, 0.48)",
+    justifyContent: "flex-end",
+    alignItems: "center",
   },
   sheet: {
-    width: '100%',
+    width: "100%",
     maxWidth: 580,
     borderTopLeftRadius: AppLayout.panelRadius,
     borderTopRightRadius: AppLayout.panelRadius,
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   dragArea: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: 10,
   },
   dragHandle: {
@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 12,
     marginBottom: 14,
   },
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     fontFamily: AppFonts.sans,
     fontSize: 19,
     lineHeight: 24,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   subtitle: {
     fontFamily: AppFonts.sans,
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
