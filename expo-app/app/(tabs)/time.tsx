@@ -467,7 +467,7 @@ export default function TimeScreen() {
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <AppButton
-                    label="+ Waktu"
+                    label="Tambah waktu"
                     icon="plus"
                     highlighted
                     compact
@@ -477,7 +477,7 @@ export default function TimeScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppButton
-                    label="+ Kegiatan"
+                    label="Tambah kegiatan"
                     icon="calendar"
                     secondary
                     compact

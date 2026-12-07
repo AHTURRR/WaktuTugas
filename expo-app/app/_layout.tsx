@@ -82,6 +82,7 @@ function RootNavigator() {
           headerTintColor: colors.ink,
           headerShadowVisible: false,
           headerTitleAlign: 'center',
+          headerBackVisible: false,
           headerBackTitle: 'Kembali',
           headerLeft: () => (
             <Pressable
