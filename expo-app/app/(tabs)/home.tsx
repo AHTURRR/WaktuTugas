@@ -288,6 +288,172 @@ export default function HomeScreen() {
           },
         ]}
       />
+
+      {tasks.length > 0 ? (
+        (() => {
+          const doneCount = tasks.filter((t) => t.remainingMinutes === 0).length;
+          const urgentCount = overdue.length + todaySessions.length;
+          const totalMix = Math.max(1, doneCount + urgentCount + upcomingActive.length);
+          const donePct = Math.round((doneCount / totalMix) * 100);
+          const urgentPct = Math.round((urgentCount / totalMix) * 100);
+          const restPct = Math.max(0, 100 - donePct - urgentPct);
+          return (
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 4,
+                marginBottom: AppLayout.space12,
+              }}
+            >
+              <View
+                style={{
+                  flex: Math.max(1, donePct || 18),
+                  backgroundColor: colors.primary,
+                  borderTopLeftRadius: 22,
+                  borderBottomLeftRadius: 22,
+                  borderTopRightRadius: 8,
+                  borderBottomRightRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: -12,
+                    right: -12,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                  }}
+                />
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#FFFFFF',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {donePct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: 'rgba(255,255,255,0.85)',
+                    marginTop: 2,
+                  }}
+                >
+                  Selesai
+                </Text>
+              </View>
+              <View
+                style={{
+                  flex: Math.max(1, urgentPct || 18),
+                  backgroundColor: '#FFD6EC',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    bottom: -14,
+                    right: -10,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(184, 20, 80, 0.08)',
+                    transform: [{ rotate: '20deg' }],
+                  }}
+                />
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#131229',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {urgentPct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: '#4B2440',
+                    marginTop: 2,
+                  }}
+                >
+                  Hari ini
+                </Text>
+              </View>
+              <View
+                style={{
+                  flex: Math.max(1, restPct || 18),
+                  backgroundColor: colors.panel,
+                  borderTopRightRadius: 22,
+                  borderBottomRightRadius: 22,
+                  borderTopLeftRadius: 8,
+                  borderBottomLeftRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: -10,
+                    right: -10,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: 'rgba(255, 212, 38, 0.16)',
+                  }}
+                />
+                <Text
+                  style={{
+                    fontFamily: AppFonts.mono,
+                    fontSize: 16,
+                    fontWeight: '800',
+                    color: '#FFFFFF',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {restPct}%
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: 'rgba(255,255,255,0.78)',
+                    marginTop: 2,
+                  }}
+                >
+                  Mendatang
+                </Text>
+              </View>
+            </View>
+          );
+        })()
+      ) : null}
     </>
   );
 
@@ -862,130 +1028,260 @@ export default function HomeScreen() {
       ) : isDesktop ? (
         <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
       ) : tasks.length === 0 ? (
-        /* Clean Organic Mobile New-User Dashboard (Tenang, Rapi, 1 Layar) */
-        <View style={{ paddingTop: 6, gap: 14 }}>
-          <FocusPanel
-            useBrandLogo
-            eyebrow={firstName ? `${greetingPrefix}, ${firstName.toUpperCase()}` : greetingPrefix}
-            icon="calendar"
-            title={firstName ? `Selamat datang, ${firstName}.` : 'Selamat datang di WaktuTugas.'}
-            description="Belum ada tugas tercatat. Mulai cepat dalam 30 detik untuk menyusun jadwal belajar 14 hari."
-            footer={
-              <AppButton
-                label="Mulai Cepat 30 Detik"
-                icon="arrowRight"
-                highlighted
-                onPress={() => router.push('/setup')}
-              />
-            }
-          />
-
+        /* Reference Bottom-Right Butter Yellow Plan Card for New Mobile Users */
+        <View
+          style={{
+            backgroundColor: '#FFD426',
+            borderRadius: 28,
+            padding: 20,
+            gap: 14,
+            shadowColor: '#131229',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.1,
+            shadowRadius: 18,
+            elevation: 4,
+          }}
+        >
           <View>
             <Text
-              style={[
-                uiTextStyles.bodySmall,
-                {
-                  color: colors.inkMuted,
-                  fontWeight: '700',
-                  marginLeft: 6,
-                  marginBottom: 8,
-                  letterSpacing: 0.4,
-                },
-              ]}
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 28,
+                lineHeight: 33,
+                fontWeight: '800',
+                letterSpacing: -0.6,
+                color: '#131229',
+              }}
             >
-              LANGKAH AWAL
+              {firstName ? `Rencana\n${firstName}.` : 'Rencana\npertamamu.'}
             </Text>
-            <PaperCard style={{ paddingVertical: 4, paddingHorizontal: 14 }}>
-              {(
-                [
-                  {
-                    icon: 'plus' as const,
-                    bg: colors.pastelGreenBg,
-                    fg: colors.pastelGreenFg,
-                    title: 'Tambah tugas pertama',
-                    sub: 'Catat judul, mata kuliah, dan tenggat',
-                    onPress: () => router.push('/task/new'),
-                  },
-                  {
-                    icon: 'upload' as const,
-                    bg: colors.pastelSkyBg,
-                    fg: colors.pastelSkyFg,
-                    title: 'Impor tugas sekelas',
-                    sub: 'Tempel tautan atau kode dari grup WA kelas',
-                    onPress: () => router.push('/(tabs)/tasks'),
-                  },
-                  {
-                    icon: 'clock' as const,
-                    bg: colors.pastelIndigoBg,
-                    fg: colors.pastelIndigoFg,
-                    title: 'Atur jam kosong & kalender',
-                    sub: 'Tentukan jam luang atau tarik Google Calendar',
-                    onPress: () => router.push('/(tabs)/time'),
-                  },
-                ] as const
-              ).map((row, idx) => (
-                <View key={row.title}>
-                  <Pressable
-                    onPress={row.onPress}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingVertical: 12,
-                      gap: 12,
-                      opacity: pressed ? 0.72 : 1,
-                    })}
-                  >
-                    <View
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 12,
-                        backgroundColor: row.bg,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <DesignIcon name={row.icon} size={19} color={row.fg} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          uiTextStyles.bodyMedium,
-                          { color: colors.ink, fontWeight: '700' },
-                        ]}
-                      >
-                        {row.title}
-                      </Text>
-                      <Text
-                        style={[
-                          uiTextStyles.bodySmall,
-                          { color: colors.inkSecondary, marginTop: 1 },
-                        ]}
-                      >
-                        {row.sub}
-                      </Text>
-                    </View>
-                    <DesignIcon
-                      name="chevronRight"
-                      size={17}
-                      color={colors.inkMuted}
-                    />
-                  </Pressable>
-                  {idx < 2 ? <Divider /> : null}
-                </View>
-              ))}
-            </PaperCard>
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 13.5,
+                lineHeight: 20,
+                color: '#3E3300',
+                marginTop: 6,
+              }}
+            >
+              3 langkah cepat untuk langsung punya jadwal belajar 14 hari tanpa bentrok.
+            </Text>
           </View>
+
+          {/* Reference 3-Block Proportion Preview Strip */}
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            <View
+              style={{
+                flex: 40,
+                backgroundColor: '#3B49FF',
+                borderRadius: 16,
+                paddingHorizontal: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: AppFonts.mono,
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#FFFFFF',
+                }}
+              >
+                30 dtk
+              </Text>
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: 'rgba(255,255,255,0.86)',
+                  marginTop: 2,
+                }}
+              >
+                Setup cepat
+              </Text>
+            </View>
+            <View
+              style={{
+                flex: 35,
+                backgroundColor: '#FFD6EC',
+                borderRadius: 16,
+                paddingHorizontal: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: AppFonts.mono,
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#131229',
+                }}
+              >
+                25/5
+              </Text>
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: '#4B2440',
+                  marginTop: 2,
+                }}
+              >
+                Timer fokus
+              </Text>
+            </View>
+            <View
+              style={{
+                flex: 25,
+                backgroundColor: '#131229',
+                borderRadius: 16,
+                paddingHorizontal: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: AppFonts.mono,
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#FFFFFF',
+                }}
+              >
+                07.00
+              </Text>
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: 'rgba(255,255,255,0.8)',
+                  marginTop: 2,
+                }}
+              >
+                Pengingat
+              </Text>
+            </View>
+          </View>
+
+          {/* Numbered White Cards (Exact Reference Style) */}
+          <View style={{ gap: 8 }}>
+            {(
+              [
+                {
+                  num: '1',
+                  title: 'Tambah tugas pertama',
+                  sub: 'Catat judul, mata kuliah, dan deadline',
+                  onPress: () => router.push('/task/new'),
+                },
+                {
+                  num: '2',
+                  title: 'Impor tugas sekelas',
+                  sub: 'Tempel tautan dari grup WA kelas',
+                  onPress: () => router.push('/(tabs)/tasks'),
+                },
+                {
+                  num: '3',
+                  title: 'Atur jam kosong & kalender',
+                  sub: 'Pilih jam luang atau tarik Google Calendar',
+                  onPress: () => router.push('/(tabs)/time'),
+                },
+              ] as const
+            ).map((step) => (
+              <Pressable
+                key={step.num}
+                onPress={step.onPress}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 16,
+                  padding: 12,
+                  gap: 12,
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 9,
+                    backgroundColor: '#FFD426',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: AppFonts.mono,
+                      fontSize: 14,
+                      fontWeight: '800',
+                      color: '#131229',
+                    }}
+                  >
+                    {step.num}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontFamily: AppFonts.sans,
+                      fontSize: 14,
+                      fontWeight: '800',
+                      color: '#131229',
+                    }}
+                  >
+                    {step.title}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: AppFonts.sans,
+                      fontSize: 12,
+                      color: '#4B4A68',
+                    }}
+                  >
+                    {step.sub}
+                  </Text>
+                </View>
+                <DesignIcon name="chevronRight" size={17} color="#727190" />
+              </Pressable>
+            ))}
+          </View>
+
+          {/* Full-Width Midnight Pill CTA (Exact Reference Bottom-Right Button) */}
+          <Pressable
+            onPress={() => router.push('/setup')}
+            style={({ pressed }) => ({
+              height: 50,
+              borderRadius: 999,
+              backgroundColor: '#131229',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <Text
+              style={{
+                fontFamily: AppFonts.sans,
+                fontSize: 15,
+                fontWeight: '800',
+                color: '#FFFFFF',
+              }}
+            >
+              Mulai Cepat 30 Detik →
+            </Text>
+          </Pressable>
         </View>
       ) : (
         <>
           {heroAndKpi}
 
-          {/* Mobile Compact Segmented Switcher — semua konten dalam 1 layar tanpa scroll panjang */}
+          {/* Mobile Compact Segmented Switcher — Midnight Pill + Butter Yellow active (reference style) */}
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: colors.surfaceMuted,
+              backgroundColor: colors.panel,
               borderRadius: 999,
               padding: 4,
               gap: 4,
@@ -1009,15 +1305,15 @@ export default function HomeScreen() {
                     paddingVertical: 8,
                     borderRadius: 999,
                     alignItems: 'center',
-                    backgroundColor: selected ? colors.panel : 'transparent',
+                    backgroundColor: selected ? colors.accent : 'transparent',
                   }}
                 >
                   <Text
                     style={{
                       fontFamily: AppFonts.sans,
                       fontSize: 12.5,
-                      fontWeight: '700',
-                      color: selected ? colors.onPanel : colors.inkSecondary,
+                      fontWeight: '800',
+                      color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
                     }}
                   >
                     {tab.label}

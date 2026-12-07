@@ -166,21 +166,21 @@ export function ScheduleVisualizerCard({
         };
       case 'proposedSession':
         return {
-          bg: colors.primarySoft,
-          fg: colors.onPrimarySoft,
+          bg: colors.pastelAmberBg,
+          fg: colors.pastelAmberFg,
           accent: colors.accent,
         };
       case 'plannedSession':
         return {
-          bg: colors.infoBg,
-          fg: colors.infoInk,
+          bg: colors.pastelIndigoBg,
+          fg: colors.pastelIndigoFg,
           accent: colors.primary,
         };
       case 'activity':
         return {
-          bg: colors.warningBg,
-          fg: colors.warningInk,
-          accent: colors.warningInk,
+          bg: colors.pastelSkyBg,
+          fg: colors.pastelSkyFg,
+          accent: colors.pastelSkyFg,
         };
       default:
         return {
@@ -304,8 +304,9 @@ export function ScheduleVisualizerCard({
           style={[
             styles.modeSwitch,
             {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.border,
+              backgroundColor: colors.panel,
+              borderColor: colors.panelMuted,
+              borderRadius: 999,
             },
           ]}
         >
@@ -325,7 +326,8 @@ export function ScheduleVisualizerCard({
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.modeBtn,
-                  active && { backgroundColor: colors.surface },
+                  { borderRadius: 999 },
+                  active && { backgroundColor: colors.accent },
                   Platform.OS === 'web'
                     ? ({ cursor: 'pointer' } as ViewStyle)
                     : null,
@@ -334,7 +336,12 @@ export function ScheduleVisualizerCard({
                 <Text
                   style={[
                     styles.modeText,
-                    { color: active ? colors.ink : colors.inkMuted },
+                    {
+                      color: active
+                        ? colors.onAccent
+                        : 'rgba(255, 255, 255, 0.78)',
+                      fontWeight: active ? '800' : '600',
+                    },
                   ]}
                 >
                   {opt.label}

@@ -142,15 +142,15 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(11, 27, 52, 0.48)",
+    backgroundColor: "rgba(19, 18, 41, 0.72)",
     justifyContent: "flex-end",
     alignItems: "center",
   },
   sheet: {
     width: "100%",
     maxWidth: 580,
-    borderTopLeftRadius: AppLayout.panelRadius,
-    borderTopRightRadius: AppLayout.panelRadius,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     borderWidth: 1,
     borderBottomWidth: 0,
     paddingHorizontal: AppLayout.page,

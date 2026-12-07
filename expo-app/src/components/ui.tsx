@@ -150,10 +150,26 @@ export function KpiStrip({
               !isDark && styles.paperCardLightShadow,
               {
                 backgroundColor: colors.surface,
+                borderWidth: isDark ? 1 : 0,
                 borderColor: colors.border,
+                overflow: 'hidden',
               },
             ]}
           >
+            {/* Soft geometric corner shape accent (no stroke) */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                right: -14,
+                bottom: -14,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: iconBg,
+                opacity: isDark ? 0.35 : 0.7,
+              }}
+            />
             <View style={styles.kpiTopRow}>
               <View style={[styles.kpiIconCircle, { backgroundColor: iconBg }]}>
                 <DesignIcon
@@ -294,64 +310,75 @@ export function FocusPanel({
       style={[
         styles.focusPanel,
         {
-          backgroundColor: colors.panel,
-          borderColor: colors.panelMuted,
+          backgroundColor: isDark ? colors.panel : colors.primary,
+          borderWidth: 0,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          borderBottomRightRadius: 28,
+          borderBottomLeftRadius: 12,
         },
         Platform.OS === 'web'
           ? ({
-              backgroundImage: isDark
-                ? 'linear-gradient(135deg, #091324 0%, #0D2240 48%, #0E3B4A 82%, #0D4B45 100%)'
-                : 'linear-gradient(135deg, #07152B 0%, #0B2D5C 48%, #0B5563 82%, #0F766E 100%)',
               boxShadow: isDark
-                ? '0 16px 36px rgba(0, 0, 0, 0.45)'
-                : '0 16px 34px rgba(11, 45, 92, 0.24)',
+                ? '0 10px 24px rgba(0, 0, 0, 0.35)'
+                : '0 10px 24px rgba(59, 73, 255, 0.16)',
             } as unknown as ViewStyle)
-          : null,
+          : styles.paperCardLightShadow,
       ]}
     >
-      {/* Top Cobalt-Teal-Green Brand Gradient Bar */}
+      {/* Sculpted Geometric Shape Combo (Zero Strokes) */}
       <View
         pointerEvents="none"
-        style={[
-          styles.organicAccentBar,
-          { backgroundColor: colors.gradientMid },
-          Platform.OS === 'web'
-            ? ({
-                backgroundImage: `linear-gradient(90deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 52%, ${colors.gradientEnd} 100%)`,
-              } as unknown as ViewStyle)
-            : null,
-        ]}
-      />
-
-      {/* Supporting Orbital Arc & Ambient Glow behind Top-Right Emblem */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.heroAmbientGlow,
-          { backgroundColor: `${colors.gradientMid}20` },
-        ]}
+        style={{
+          position: 'absolute',
+          top: -36,
+          right: -28,
+          width: 148,
+          height: 148,
+          borderRadius: 48,
+          backgroundColor: 'rgba(255, 255, 255, 0.09)',
+          transform: [{ rotate: '18deg' }],
+        }}
       />
       <View
         pointerEvents="none"
-        style={[
-          styles.heroOrbitRing,
-          { borderColor: `${colors.gradientEnd}33` },
-        ]}
+        style={{
+          position: 'absolute',
+          bottom: -34,
+          right: 26,
+          width: 112,
+          height: 54,
+          borderRadius: 27,
+          backgroundColor: 'rgba(255, 212, 38, 0.18)',
+          transform: [{ rotate: '-14deg' }],
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 24,
+          right: 112,
+          width: 18,
+          height: 18,
+          borderRadius: 9,
+          backgroundColor: 'rgba(255, 214, 236, 0.32)',
+        }}
       />
 
       {/* Enlarged Floating WaktuTugas Logo in Top-Right Corner */}
       {useBrandLogo ? (
         <View pointerEvents="none" style={styles.heroLogoCorner}>
           <BrandLogo
-            size={84}
+            size={76}
             style={[
               styles.heroLogoCard,
               {
-                borderColor: 'rgba(255, 255, 255, 0.28)',
+                borderWidth: 0,
               },
               Platform.OS === 'web'
                 ? ({
-                    boxShadow: '0 14px 28px rgba(6, 20, 42, 0.38)',
+                    boxShadow: '0 8px 20px rgba(19, 18, 41, 0.24)',
                   } as unknown as ViewStyle)
                 : null,
             ]}
@@ -362,22 +389,22 @@ export function FocusPanel({
       <View
         style={[
           styles.rowCenter,
-          useBrandLogo ? { paddingRight: 96 } : undefined,
+          useBrandLogo ? { paddingRight: 88 } : undefined,
         ]}
       >
         <View
           style={[
             styles.focusIconCircle,
             {
-              backgroundColor: 'rgba(255, 255, 255, 0.12)',
-              borderColor: 'rgba(255, 255, 255, 0.20)',
+              backgroundColor: 'rgba(255, 255, 255, 0.16)',
+              borderWidth: 0,
             },
           ]}
         >
           <DesignIcon
             name={icon}
             size={16}
-            color={colors.gradientEnd}
+            color={colors.accent}
             filled
           />
         </View>
@@ -385,13 +412,13 @@ export function FocusPanel({
           style={[
             styles.eyebrowPill,
             {
-              backgroundColor: 'rgba(255, 255, 255, 0.10)',
-              borderColor: 'rgba(255, 255, 255, 0.16)',
+              backgroundColor: 'rgba(255, 255, 255, 0.14)',
+              borderWidth: 0,
               marginLeft: 10,
             },
           ]}
         >
-          <Text style={[styles.eyebrow, { color: '#E2F8F5' }]}>
+          <Text style={[styles.eyebrow, { color: '#FFFFFF' }]}>
             {eyebrow}
           </Text>
         </View>
@@ -509,6 +536,7 @@ export function PaperCard({
         !isDark && styles.paperCardLightShadow,
         {
           backgroundColor: color ?? colors.surface,
+          borderWidth: borderColor || isDark ? 1 : 0,
           borderColor: borderColor ?? colors.border,
         },
         style,
@@ -694,12 +722,16 @@ export function AppButton({
               ? colors.outline
               : 'transparent',
           borderWidth: secondary || isDisabled ? 1 : 0,
-          transform: [{ scale: pressed && !isDisabled ? 0.985 : 1 }],
+          transform: [{ scale: pressed && !isDisabled ? 0.97 : 1 }],
         },
+        Platform.OS === 'web'
+          ? ({
+              transition: 'transform 160ms ease, box-shadow 160ms ease',
+            } as unknown as ViewStyle)
+          : null,
         highlighted && !isDisabled && Platform.OS === 'web'
           ? ({
-              backgroundImage: `linear-gradient(135deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 65%, ${colors.gradientEnd} 100%)`,
-              boxShadow: '0 8px 20px rgba(11, 94, 215, 0.30)',
+              boxShadow: '0 6px 16px rgba(255, 212, 38, 0.35)',
             } as unknown as ViewStyle)
           : null,
         style,
@@ -1340,7 +1372,6 @@ const styles = StyleSheet.create({
   },
   focusPanel: {
     borderRadius: AppLayout.panelRadius,
-    borderWidth: 1,
     padding: 18,
     marginBottom: AppLayout.space12,
     overflow: 'hidden',
@@ -1440,14 +1471,13 @@ const styles = StyleSheet.create({
   },
   paperCard: {
     borderRadius: AppLayout.radius,
-    borderWidth: 1,
     padding: 14,
     marginBottom: 10,
   },
   paperCardLightShadow: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.045,
+    shadowColor: '#131229',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
     shadowRadius: 16,
     elevation: 2,
   },
