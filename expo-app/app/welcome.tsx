@@ -116,7 +116,7 @@ export default function WelcomeScreen() {
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
 
-  const handleMobileScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const handleMobileScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const page = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width));
     if (page !== slideIndex && page >= 0 && page <= 2) {
       setSlideIndex(page);
@@ -124,110 +124,26 @@ export default function WelcomeScreen() {
   };
 
   // =========================================================================
-  // MOBILE VIEW: 3-Slide Swipe (Cobalt Splash -> Light Glass -> Midnight Dark)
+  // MOBILE VIEW: 3-Slide Full-Bleed Swipe (Zero-Delay Per-Slide Backgrounds)
   // =========================================================================
   if (!isDesktop) {
     const isSlideCobalt = slideIndex === 0;
     const isSlideDark = slideIndex === 2;
     const isDarkBackdrop = isSlideCobalt || isSlideDark;
-    const screenBg = isSlideCobalt
-      ? COBALT
-      : isSlideDark
-        ? MIDNIGHT
-        : colors.canvas;
+    const topOffset = Math.max(14, insets.top + 8);
+    const bottomOffset = Math.max(18, insets.bottom + 10);
 
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: screenBg,
-          paddingTop: Math.max(14, insets.top + 8),
-          paddingBottom: Math.max(18, insets.bottom + 10),
-        }}
-      >
-        {/* Top Bar — Centered BrandLogo + WaktuTugas */}
-        <View style={styles.mobileHeader}>
-          <View style={{ width: 68 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <BrandLogo size={30} style={{ borderWidth: 0 }} />
-            <Text
-              style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 18,
-                fontWeight: '800',
-                color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
-                letterSpacing: -0.4,
-              }}
-            >
-              WaktuTugas
-            </Text>
-          </View>
-
-          <View style={{ width: 68, alignItems: 'flex-end' }}>
-            <Pressable
-              onPress={() => router.push('/login')}
-              style={{
-                paddingHorizontal: 13,
-                paddingVertical: 7,
-                borderRadius: 999,
-                backgroundColor: isDarkBackdrop
-                  ? 'rgba(255,255,255,0.16)'
-                  : colors.surface,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: AppFonts.sans,
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
-                }}
-              >
-                Masuk
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Step Progress Bars (reference style) */}
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 6,
-            paddingHorizontal: 22,
-            marginBottom: 8,
-          }}
-        >
-          {[0, 1, 2].map((i) => (
-            <Pressable
-              key={i}
-              onPress={() => goToSlide(i)}
-              style={{
-                flex: 1,
-                height: 4,
-                borderRadius: 999,
-                backgroundColor:
-                  i <= slideIndex
-                    ? isDarkBackdrop
-                      ? YELLOW
-                      : COBALT
-                    : isDarkBackdrop
-                      ? 'rgba(255,255,255,0.22)'
-                      : colors.border,
-              }}
-            />
-          ))}
-        </View>
-
-        {/* Horizontal Swipeable Slides */}
+      <View style={{ flex: 1, backgroundColor: COBALT }}>
+        {/* Full-Bleed Horizontal Swipeable Slides — each slide owns its own background */}
         <ScrollView
           ref={scrollRef}
           horizontal
           pagingEnabled
           bounces={false}
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handleMobileScrollEnd}
-          onScrollEndDrag={handleMobileScrollEnd}
+          onScroll={handleMobileScroll}
+          onMomentumScrollEnd={handleMobileScroll}
           scrollEventThrottle={16}
           style={{ flex: 1 }}
         >
@@ -235,6 +151,10 @@ export default function WelcomeScreen() {
           <View
             style={{
               width,
+              flex: 1,
+              backgroundColor: COBALT,
+              paddingTop: topOffset + 70,
+              paddingBottom: bottomOffset + 120,
               paddingHorizontal: 24,
               justifyContent: 'center',
             }}
@@ -448,10 +368,14 @@ export default function WelcomeScreen() {
             </Text>
           </View>
 
-          {/* SLIDE 2: Crisp iOS 27 Light Glass */}
+          {/* SLIDE 2: Crisp Light */}
           <View
             style={{
               width,
+              flex: 1,
+              backgroundColor: colors.canvas,
+              paddingTop: topOffset + 70,
+              paddingBottom: bottomOffset + 120,
               paddingHorizontal: 24,
               justifyContent: 'center',
             }}
@@ -555,6 +479,10 @@ export default function WelcomeScreen() {
           <View
             style={{
               width,
+              flex: 1,
+              backgroundColor: MIDNIGHT,
+              paddingTop: topOffset + 70,
+              paddingBottom: bottomOffset + 140,
               paddingHorizontal: 24,
               justifyContent: 'center',
             }}
@@ -652,8 +580,100 @@ export default function WelcomeScreen() {
           </View>
         </ScrollView>
 
-        {/* Bottom Action Bar */}
-        <View style={{ paddingHorizontal: 24, gap: 10 }}>
+        {/* Floating Top Overlay (Logo + Masuk + Step Progress) */}
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: topOffset,
+            left: 0,
+            right: 0,
+          }}
+        >
+          <View style={styles.mobileHeader}>
+            <View style={{ width: 68 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <BrandLogo size={30} style={{ borderWidth: 0 }} />
+              <Text
+                style={{
+                  fontFamily: AppFonts.sans,
+                  fontSize: 18,
+                  fontWeight: '800',
+                  color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
+                  letterSpacing: -0.4,
+                }}
+              >
+                WaktuTugas
+              </Text>
+            </View>
+
+            <View style={{ width: 68, alignItems: 'flex-end' }}>
+              <Pressable
+                onPress={() => router.push('/login')}
+                style={{
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: isDarkBackdrop
+                    ? 'rgba(255,255,255,0.16)'
+                    : colors.surface,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 13,
+                    fontWeight: '700',
+                    color: isDarkBackdrop ? '#FFFFFF' : colors.ink,
+                  }}
+                >
+                  Masuk
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 6,
+              paddingHorizontal: 22,
+            }}
+          >
+            {[0, 1, 2].map((i) => (
+              <Pressable
+                key={i}
+                onPress={() => goToSlide(i)}
+                style={{
+                  flex: 1,
+                  height: 4,
+                  borderRadius: 999,
+                  backgroundColor:
+                    i <= slideIndex
+                      ? isDarkBackdrop
+                        ? YELLOW
+                        : COBALT
+                      : isDarkBackdrop
+                        ? 'rgba(255,255,255,0.22)'
+                        : colors.border,
+                }}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Floating Bottom Action Bar */}
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            bottom: bottomOffset,
+            left: 0,
+            right: 0,
+            paddingHorizontal: 24,
+            gap: 10,
+          }}
+        >
           {slideIndex === 2 ? (
             <>
               <Pressable
