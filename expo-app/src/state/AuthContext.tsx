@@ -308,7 +308,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return true;
         }
 
-        const redirectTo = Linking.createURL('auth/callback');
+        const appReturnUrl = Linking.createURL('auth/callback');
+        // Supabase GoTrue rejects raw LAN IPs (e.g. exp://192.168.x.x:8081) in redirect_to.
+        // Bridge Expo Go LAN redirects through our HTTPS /auth/callback handoff page.
+        const redirectTo = appReturnUrl.startsWith('exp://')
+          ? `https://waktutugas.vercel.app/auth/callback?app_redirect=${encodeURIComponent(appReturnUrl)}`
+          : appReturnUrl;
         const { data, error: authErr } = await client.auth.signInWithOAuth({
           provider: 'google',
           options: {
@@ -328,7 +333,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return false;
         }
 
-        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+        const result = await WebBrowser.openAuthSessionAsync(
+          data.url,
+          appReturnUrl,
+        );
         if (result.type !== 'success' || !result.url) {
           pendingCalendarConnectRef.current = false;
           if (result.type === 'cancel' || result.type === 'dismiss') {

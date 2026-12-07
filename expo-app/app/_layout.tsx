@@ -32,7 +32,8 @@ function RootNavigator() {
     if (auth.restoring) return;
     const first = segments[0];
     const inAuthGate = first === 'login' || first === 'welcome';
-    const isPublicPage = first === 'privacy' || first === 'terms';
+    const isPublicPage =
+      first === 'privacy' || first === 'terms' || first === 'auth';
     if (!auth.signedIn && !inAuthGate && !isPublicPage) {
       router.replace('/welcome');
     } else if (auth.signedIn && inAuthGate) {
@@ -145,6 +146,7 @@ function RootNavigator() {
         <Stack.Screen name="setup" options={{ title: 'Mulai Cepat 30 Detik' }} />
         <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
         <Stack.Screen name="terms" options={{ title: 'Ketentuan Layanan' }} />
+        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       </Stack>
     </>
   );
