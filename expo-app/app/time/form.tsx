@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   DatePickerField,
@@ -10,9 +10,7 @@ import {
   ErrorNotice,
   FormActions,
   PageContent,
-  PageHeading,
   PaperCard,
-  SelectChip,
   uiTextStyles,
 } from '../../src/components/ui';
 import {
@@ -24,7 +22,7 @@ import {
   createTimeWindow,
 } from '../../src/planner/models';
 import {
-  WEEKDAYS_ID,
+  WEEKDAYS_SHORT_ID,
   addDaysToDateKey,
   parseDateKeyParts,
   wibDateKey,
@@ -97,15 +95,13 @@ export default function TimeFormScreen() {
     return () => sub.remove();
   }, [saving]);
 
-  const heading = isActivity
-    ? kind === 'blocked'
-      ? 'Penutupan bertanggal'
-      : weekly
-        ? 'Aktivitas mingguan'
-        : 'Aktivitas sekali'
-    : weekly
-      ? 'Rentang mingguan'
-      : 'Rentang tambahan';
+  const heading = existing
+    ? isActivity
+      ? 'Edit kegiatan'
+      : 'Edit jam luang'
+    : isActivity
+      ? 'Tambah kegiatan'
+      : 'Tambah jam luang';
 
   const handleSave = async () => {
     setLocalError(null);
@@ -184,13 +180,19 @@ export default function TimeFormScreen() {
         options={{
           title: heading,
           gestureEnabled: !saving,
-          headerBackVisible: !saving,
+          headerBackVisible: false,
         }}
       />
       <PageContent
         actions={
           <FormActions
-            label={saving ? 'Menyimpan…' : 'Simpan waktu'}
+            label={
+              saving
+                ? 'Menyimpan…'
+                : isActivity
+                  ? 'Simpan kegiatan'
+                  : 'Simpan jam luang'
+            }
             saveDisabled={locked}
             cancelDisabled={locked}
             loading={saving}
@@ -199,147 +201,209 @@ export default function TimeFormScreen() {
           />
         }
       >
-        <PageHeading
-          title={
-            isActivity
-              ? 'Jaga ruang\nuntuk hidup.'
-              : 'Sediakan waktu\nuntuk maju.'
-          }
-          subtitle={
-            isActivity
-              ? 'Kegiatan dan penutupan mengurangi waktu pengerjaan.'
-              : 'Tentukan kapan tugas boleh dikerjakan.'
-          }
-        />
-
         <ErrorNotice message={localError ?? planner.error} />
 
-        <PaperCard>
-          {isActivity ? (
-            <>
-              <Text
-                style={[
-                  uiTextStyles.bodySmall,
-                  { color: colors.inkSecondary, marginBottom: 8, fontWeight: '600' },
-                ]}
-              >
-                Jenis kegiatan
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                {(
-                  [
-                    ['routine', 'Rutin mingguan'],
-                    ['event', 'Kegiatan sekali'],
-                    ['blocked', 'Penutupan waktu'],
-                  ] as [ActivityKind, string][]
-                ).map(([k, text]) => (
-                  <SelectChip
+        {/* Midnight Pill Mode Switcher */}
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: colors.panel,
+            borderRadius: 999,
+            padding: 4,
+            gap: 4,
+            marginBottom: AppLayout.space12,
+          }}
+        >
+          {isActivity
+            ? (
+                [
+                  ['routine', 'Rutin'],
+                  ['event', 'Sekali'],
+                  ['blocked', 'Tutup'],
+                ] as [ActivityKind, string][]
+              ).map(([k, text]) => {
+                const selected = kind === k;
+                return (
+                  <Pressable
                     key={k}
-                    label={text}
-                    selected={kind === k}
                     disabled={fieldsLocked}
                     onPress={() => {
                       setKind(k);
                       setWeekly(k === 'routine');
                     }}
-                  />
-                ))}
-              </View>
-              <AppTextField
-                label="Label kegiatan (opsional)"
-                value={label}
-                onChangeText={setLabel}
-                editable={!fieldsLocked}
-                maxLength={120}
-                placeholder="Contoh: Kuliah Sistem Operasi"
-              />
-            </>
-          ) : (
-            <>
-              <Text
-                style={[
-                  uiTextStyles.bodySmall,
-                  { color: colors.inkSecondary, marginBottom: 8, fontWeight: '600' },
-                ]}
-              >
-                Pola rentang
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
-                <SelectChip
-                  label="Tanggal tertentu"
-                  selected={!weekly}
-                  disabled={fieldsLocked}
-                  onPress={() => setWeekly(false)}
-                />
-                <SelectChip
-                  label="Mingguan"
-                  selected={weekly}
-                  disabled={fieldsLocked}
-                  onPress={() => setWeekly(true)}
-                />
-              </View>
-            </>
-          )}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      backgroundColor: selected ? colors.accent : 'transparent',
+                      opacity: fieldsLocked ? 0.5 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        color: selected
+                          ? colors.onAccent
+                          : 'rgba(255,255,255,0.78)',
+                      }}
+                    >
+                      {text}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            : (
+                [
+                  [true, 'Mingguan'],
+                  [false, 'Tanggal tertentu'],
+                ] as [boolean, string][]
+              ).map(([isW, text]) => {
+                const selected = weekly === isW;
+                return (
+                  <Pressable
+                    key={text}
+                    disabled={fieldsLocked}
+                    onPress={() => setWeekly(isW)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      backgroundColor: selected ? colors.accent : 'transparent',
+                      opacity: fieldsLocked ? 0.5 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        color: selected
+                          ? colors.onAccent
+                          : 'rgba(255,255,255,0.78)',
+                      }}
+                    >
+                      {text}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+        </View>
+
+        <PaperCard>
+          {isActivity ? (
+            <AppTextField
+              label="Nama kegiatan (opsional)"
+              value={label}
+              onChangeText={setLabel}
+              editable={!fieldsLocked}
+              maxLength={120}
+              placeholder={
+                kind === 'blocked'
+                  ? 'Contoh: Libur / Istirahat'
+                  : 'Contoh: Kuliah Sistem Operasi'
+              }
+            />
+          ) : null}
 
           {weekly ? (
-            <View style={{ marginBottom: 16 }}>
+            <View style={{ marginBottom: 14 }}>
               <Text
                 style={[
                   uiTextStyles.bodySmall,
-                  { color: colors.inkSecondary, marginBottom: 8, fontWeight: '600' },
+                  { color: colors.inkSecondary, marginBottom: 8, fontWeight: '700' },
                 ]}
               >
-                Hari setiap minggu *
+                Pilih hari
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {WEEKDAYS_ID.map((dayName, idx) => (
-                  <SelectChip
-                    key={dayName}
-                    label={dayName}
-                    selected={weekday === idx + 1}
-                    disabled={fieldsLocked}
-                    onPress={() => setWeekday(idx + 1)}
-                  />
-                ))}
+              <View style={{ flexDirection: 'row', gap: 5 }}>
+                {WEEKDAYS_SHORT_ID.map((dayShort, idx) => {
+                  const selected = weekday === idx + 1;
+                  return (
+                    <Pressable
+                      key={dayShort}
+                      disabled={fieldsLocked}
+                      onPress={() => setWeekday(idx + 1)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 10,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        backgroundColor: selected
+                          ? colors.primary
+                          : colors.surfaceMuted,
+                        opacity: fieldsLocked ? 0.5 : 1,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '800',
+                          color: selected ? colors.onPrimary : colors.ink,
+                        }}
+                      >
+                        {dayShort}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           ) : (
-            <>
-              <DatePickerField
-                label={isDateRange ? 'Tanggal mulai (WIB)' : 'Tanggal (WIB)'}
-                dateKey={dateKey}
-                disabled={fieldsLocked}
-                onChange={(next) => {
-                  setDateKey(next);
-                  if (daysBetweenDateKeys(next, endDateKey) < 0) {
-                    setEndDateKey(next);
-                  }
-                }}
-              />
-              {isDateRange ? (
+            <View
+              style={
+                isDateRange
+                  ? { flexDirection: 'row', gap: 10 }
+                  : undefined
+              }
+            >
+              <View style={isDateRange ? { flex: 1 } : undefined}>
                 <DatePickerField
-                  label="Tanggal selesai (WIB)"
-                  dateKey={endDateKey}
+                  label={isDateRange ? 'Tgl mulai' : 'Tanggal (WIB)'}
+                  dateKey={dateKey}
                   disabled={fieldsLocked}
-                  onChange={setEndDateKey}
+                  onChange={(next) => {
+                    setDateKey(next);
+                    if (daysBetweenDateKeys(next, endDateKey) < 0) {
+                      setEndDateKey(next);
+                    }
+                  }}
                 />
+              </View>
+              {isDateRange ? (
+                <View style={{ flex: 1 }}>
+                  <DatePickerField
+                    label="Tgl selesai"
+                    dateKey={endDateKey}
+                    disabled={fieldsLocked}
+                    onChange={setEndDateKey}
+                  />
+                </View>
               ) : null}
-            </>
+            </View>
           )}
 
-          <TimePickerField
-            label="Jam mulai (WIB)"
-            minuteOfDay={startMinute}
-            onChange={setStartMinute}
-            disabled={fieldsLocked}
-          />
-          <TimePickerField
-            label="Jam selesai (WIB)"
-            minuteOfDay={endMinute}
-            allowEndOfDay
-            onChange={setEndMinute}
-            disabled={fieldsLocked}
-          />
+          {/* Side-by-Side Start & End Time */}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <TimePickerField
+                label="Jam mulai"
+                minuteOfDay={startMinute}
+                onChange={setStartMinute}
+                disabled={fieldsLocked}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TimePickerField
+                label="Jam selesai"
+                minuteOfDay={endMinute}
+                allowEndOfDay
+                onChange={setEndMinute}
+                disabled={fieldsLocked}
+              />
+            </View>
+          </View>
         </PaperCard>
       </PageContent>
     </>
