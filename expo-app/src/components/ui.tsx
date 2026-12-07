@@ -62,7 +62,7 @@ export function PageContent({
           {
             paddingBottom: actions
               ? AppLayout.space16
-              : (isDesktop ? 40 : 108) + insets.bottom,
+              : (isDesktop ? 36 : 90) + insets.bottom,
           },
           contentContainerStyle,
         ]}
@@ -1215,7 +1215,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: {
     paddingHorizontal: AppLayout.space16,
-    paddingTop: AppLayout.space12,
+    paddingTop: AppLayout.space8,
     alignItems: 'center',
   },
   scrollContentDesktop: {

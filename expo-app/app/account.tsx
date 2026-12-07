@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TimePickerField } from '../src/components/DateTimePickerField';
 import { useToast } from '../src/components/ToastProvider';
@@ -44,6 +44,7 @@ export default function AccountScreen() {
   const [emailReminderEnabled, setEmailReminderEnabled] = useState(false);
   const [morningBriefEnabled, setMorningBriefEnabled] = useState(true);
   const [emailReminderBusy, setEmailReminderBusy] = useState(false);
+  const [accountTab, setAccountTab] = useState<'reminders' | 'general'>('reminders');
 
   useEffect(() => {
     let active = true;
@@ -114,20 +115,70 @@ export default function AccountScreen() {
         }
       />
 
-      <SectionHeader title="Tampilan" />
-      <PaperCard>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {THEME_OPTIONS.map((opt) => (
-            <SelectChip
-              key={opt.value}
-              label={opt.label}
-              selected={preference === opt.value}
-              onPress={() => setPreference(opt.value)}
-            />
-          ))}
-        </View>
-      </PaperCard>
+      {/* Midnight Pill 2-Tab Switcher for Zero-Scroll Account Screen */}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: colors.panel,
+          borderRadius: 999,
+          padding: 4,
+          gap: 4,
+          marginBottom: AppLayout.space12,
+        }}
+      >
+        {(
+          [
+            { id: 'reminders', label: 'Pengingat' },
+            { id: 'general', label: 'Akun & Tema' },
+          ] as const
+        ).map((tab) => {
+          const selected = accountTab === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => setAccountTab(tab.id)}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 999,
+                alignItems: 'center',
+                backgroundColor: selected ? colors.accent : 'transparent',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: '800',
+                  color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                }}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
+      {accountTab === 'general' ? (
+        <>
+          <SectionHeader title="Tampilan" />
+          <PaperCard>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {THEME_OPTIONS.map((opt) => (
+                <SelectChip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={preference === opt.value}
+                  onPress={() => setPreference(opt.value)}
+                />
+              ))}
+            </View>
+          </PaperCard>
+        </>
+      ) : null}
+
+      {accountTab === 'reminders' ? (
+      <>
       <SectionHeader
         title="Pengingat sesi lokal"
         subtitle="Notifikasi perangkat terpisah dari pengingat WhatsApp."
@@ -349,7 +400,7 @@ export default function AccountScreen() {
       ) : null}
 
       {auth.signedIn && auth.isCloud && planner.whatsappApi ? (
-        <View style={{ marginBottom: AppLayout.space16 }}>
+        <View style={{ marginBottom: AppLayout.space12 }}>
           <AppButton
             label="Pengingat WhatsApp"
             icon="messageCircle"
@@ -358,7 +409,11 @@ export default function AccountScreen() {
           />
         </View>
       ) : null}
+      </>
+      ) : null}
 
+      {accountTab === 'general' ? (
+      <>
       <SectionHeader
         title="Status sinkronisasi"
         subtitle="Status koneksi, revisi jadwal, dan cache baca luring."
@@ -442,6 +497,8 @@ export default function AccountScreen() {
           }}
         />
       </View>
+      </>
+      ) : null}
     </PageContent>
   );
 }

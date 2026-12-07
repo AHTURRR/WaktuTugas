@@ -37,7 +37,7 @@ import { AppFonts, AppLayout } from '../theme/tokens';
 
 type CalendarMode = 'day' | 'week' | 'month';
 
-const HOUR_HEIGHT = 56;
+const HOUR_HEIGHT = 46;
 const TIME_GUTTER_WIDTH = 50;
 
 function minuteOfDayWib(date: Date): number {
@@ -61,11 +61,15 @@ export function ScheduleVisualizerCard({
   const [monthOffset, setMonthOffset] = useState(0);
   const stripRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
-  const model = buildScheduleTimeline({
-    snapshot: planner.snapshot,
-    now: planner.now,
-    preview: usePreview ? planner.preview : null,
-  });
+  const model = useMemo(
+    () =>
+      buildScheduleTimeline({
+        snapshot: planner.snapshot,
+        now: planner.now,
+        preview: usePreview ? planner.preview : null,
+      }),
+    [planner.snapshot, planner.now, usePreview, planner.preview],
+  );
 
   const safeIndex = Math.min(model.days.length - 1, Math.max(0, selectedIndex));
   const selectedDay = model.days[safeIndex];
