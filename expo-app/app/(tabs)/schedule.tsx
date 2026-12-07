@@ -399,6 +399,7 @@ export default function ScheduleScreen() {
         <ResponsiveColumns
           primary={
             <>
+              {isDesktop ? (
               <FocusPanel
                 eyebrow="AGENDA FOKUS"
                 icon="calendar"
@@ -463,6 +464,60 @@ export default function ScheduleScreen() {
                   </View>
                 }
               />
+              ) : (
+                /* Compact 1-Row Mobile Cobalt Command Strip */
+                <View
+                  style={{
+                    backgroundColor: colors.primary,
+                    borderRadius: 20,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                    marginBottom: AppLayout.space12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: '800',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      Jadwal · {sessions.length} sesi
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        uiTextStyles.bodySmall,
+                        { color: 'rgba(255,255,255,0.82)', marginTop: 1 },
+                      ]}
+                    >
+                      {sessions.length === 0
+                        ? 'Belum ada jadwal · WIB'
+                        : planner.needsReschedule
+                          ? 'Perlu disusun ulang · WIB'
+                          : 'Terkonfirmasi · WIB'}
+                    </Text>
+                  </View>
+                  <AppButton
+                    label={planner.isPending ? '…' : 'Susun'}
+                    icon="refresh"
+                    highlighted
+                    compact
+                    disabled={locked || planner.hasStartedPlanned}
+                    onPress={async () => {
+                      const ok = await planner.generatePreview();
+                      if (ok) {
+                        router.push('/schedule/preview');
+                      }
+                    }}
+                  />
+                </View>
+              )}
 
               {missing === '1' ? (
                 <ErrorNotice message="Hitung pratinjau terlebih dahulu." />

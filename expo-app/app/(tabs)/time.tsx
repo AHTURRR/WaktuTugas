@@ -416,36 +416,77 @@ export default function TimeScreen() {
         ) : (
           /* Mobile Stacked Minimalist Layout (Zero Long Vertical Scroll) */
           <View>
-            <FocusPanel
-              eyebrow="KAPASITAS BERSIH / 14 HARI"
-              icon="clock"
-              title={formatMinutesDuration(totalMinutes)}
-              description={`${planner.snapshot.timeWindows.length} jam luang · ${planner.snapshot.activities.length} kegiatan · ${available.length} slot`}
-              footer={
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <AppButton
-                      label="+ Waktu"
-                      icon="plus"
-                      highlighted
-                      compact
-                      disabled={locked}
-                      onPress={() => openForm({ activity: false })}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppButton
-                      label="+ Kegiatan"
-                      icon="calendar"
-                      secondary
-                      compact
-                      disabled={locked}
-                      onPress={() => openForm({ activity: true })}
-                    />
-                  </View>
+            {/* Compact Cobalt Capacity Strip */}
+            <View
+              style={{
+                backgroundColor: colors.primary,
+                borderRadius: 20,
+                padding: 14,
+                marginBottom: 10,
+                gap: 10,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: 'rgba(255,255,255,0.78)',
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    KAPASITAS BERSIH 14 HARI
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: '800',
+                      color: '#FFFFFF',
+                      marginTop: 1,
+                    }}
+                  >
+                    {formatMinutesDuration(totalMinutes)}
+                  </Text>
                 </View>
-              }
-            />
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: 'rgba(255,255,255,0.82)', fontWeight: '600' },
+                  ]}
+                >
+                  {available.length} slot WIB
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    label="+ Waktu"
+                    icon="plus"
+                    highlighted
+                    compact
+                    disabled={locked}
+                    onPress={() => openForm({ activity: false })}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppButton
+                    label="+ Kegiatan"
+                    icon="calendar"
+                    secondary
+                    compact
+                    disabled={locked}
+                    onPress={() => openForm({ activity: true })}
+                  />
+                </View>
+              </View>
+            </View>
 
             {/* Single-Row Compact Tools */}
             <View

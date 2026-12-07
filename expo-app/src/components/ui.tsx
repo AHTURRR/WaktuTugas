@@ -429,8 +429,8 @@ export function FocusPanel({
           styles.displayTitle,
           {
             color: colors.onPanel,
-            marginTop: 18,
-            paddingRight: useBrandLogo ? 92 : 0,
+            marginTop: 12,
+            paddingRight: useBrandLogo ? 84 : 0,
           },
         ]}
       >
@@ -450,7 +450,7 @@ export function FocusPanel({
           {description}
         </Text>
       ) : null}
-      {footer ? <View style={{ marginTop: 20 }}>{footer}</View> : null}
+      {footer ? <View style={{ marginTop: 14 }}>{footer}</View> : null}
     </View>
   );
 }
@@ -1372,8 +1372,8 @@ const styles = StyleSheet.create({
   },
   focusPanel: {
     borderRadius: AppLayout.panelRadius,
-    padding: 18,
-    marginBottom: AppLayout.space12,
+    padding: 15,
+    marginBottom: 10,
     overflow: 'hidden',
     position: 'relative',
   },

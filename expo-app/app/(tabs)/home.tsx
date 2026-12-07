@@ -71,21 +71,34 @@ export default function HomeScreen() {
   };
 
   const tasks = planner.snapshot.tasks;
-  const active = tasks
-    .filter((t) => t.remainingMinutes > 0)
-    .sort((a, b) => a.deadlineAt.getTime() - b.deadlineAt.getTime());
-  const totalRemaining = active.reduce((sum, t) => sum + t.remainingMinutes, 0);
-
-  const overdue = active.filter(
-    (t) => t.deadlineAt.getTime() <= planner.now.getTime(),
+  const active = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.remainingMinutes > 0)
+        .sort((a, b) => a.deadlineAt.getTime() - b.deadlineAt.getTime()),
+    [tasks],
   );
-  const upcomingActive = active.filter(
-    (t) => t.deadlineAt.getTime() > planner.now.getTime(),
+  const totalRemaining = useMemo(
+    () => active.reduce((sum, t) => sum + t.remainingMinutes, 0),
+    [active],
   );
 
-  const plannedSessions = planner.snapshot.sessions
-    .filter((s) => s.status === 'planned')
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const overdue = useMemo(
+    () => active.filter((t) => t.deadlineAt.getTime() <= planner.now.getTime()),
+    [active, planner.now],
+  );
+  const upcomingActive = useMemo(
+    () => active.filter((t) => t.deadlineAt.getTime() > planner.now.getTime()),
+    [active, planner.now],
+  );
+
+  const plannedSessions = useMemo(
+    () =>
+      planner.snapshot.sessions
+        .filter((s) => s.status === 'planned')
+        .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
+    [planner.snapshot.sessions],
+  );
   const nextSession = plannedSessions[0] ?? null;
   const nextTask = nextSession ? planner.taskById(nextSession.taskId) : undefined;
   const started =
@@ -93,15 +106,24 @@ export default function HomeScreen() {
     nextSession.startsAt.getTime() <= planner.now.getTime();
 
   const todayLabel = dateLabel(planner.now);
-  const todaySessions = planner.snapshot.sessions
-    .filter(
-      (s) => s.status !== 'cancelled' && dateLabel(s.startsAt) === todayLabel,
-    )
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const todaySessions = useMemo(
+    () =>
+      planner.snapshot.sessions
+        .filter(
+          (s) => s.status !== 'cancelled' && dateLabel(s.startsAt) === todayLabel,
+        )
+        .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
+    [planner.snapshot.sessions, todayLabel],
+  );
 
-  const todayUpcomingPlannedCount = todaySessions.filter(
-    (s) => s.status === 'planned' && s.startsAt.getTime() > planner.now.getTime(),
-  ).length;
+  const todayUpcomingPlannedCount = useMemo(
+    () =>
+      todaySessions.filter(
+        (s) =>
+          s.status === 'planned' && s.startsAt.getTime() > planner.now.getTime(),
+      ).length,
+    [todaySessions, planner.now],
+  );
 
   const zeroGuiltSim = useMemo(() => {
     if (!zeroGuiltModalOpen) return null;
@@ -257,6 +279,7 @@ export default function HomeScreen() {
         }
       />
 
+      {isDesktop ? (
       <KpiStrip
         items={[
           {
@@ -288,6 +311,7 @@ export default function HomeScreen() {
           },
         ]}
       />
+      ) : null}
 
       {tasks.length > 0 ? (
         (() => {
