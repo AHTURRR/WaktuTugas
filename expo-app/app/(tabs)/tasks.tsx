@@ -482,7 +482,7 @@ export default function TasksScreen() {
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: colors.panel,
+              backgroundColor: colors.surfaceMuted,
               borderRadius: 999,
               padding: 4,
               gap: 4,
@@ -506,14 +506,14 @@ export default function TasksScreen() {
                     paddingVertical: 7,
                     borderRadius: 999,
                     alignItems: 'center',
-                    backgroundColor: selected ? colors.accent : 'transparent',
+                    backgroundColor: selected ? colors.panel : 'transparent',
                   }}
                 >
                   <Text
                     style={{
                       fontSize: 12.5,
-                      fontWeight: '800',
-                      color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                      fontWeight: '700',
+                      color: selected ? colors.onPanel : colors.inkSecondary,
                     }}
                   >
                     {tab.label}

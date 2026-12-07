@@ -35,7 +35,7 @@ function BrandHeaderTitle() {
   const { colors } = useAppTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <BrandLogo size={26} style={{ borderWidth: 0 }} />
+      <BrandLogo size={28} />
       <Text
         style={{
           fontFamily: AppFonts.sans,
@@ -87,13 +87,13 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
         <View
           style={[
             styles.navIconWrap,
-            isFocused && { backgroundColor: 'rgba(255, 212, 38, 0.16)' },
+            isFocused && { backgroundColor: colors.primarySoft },
           ]}
         >
           <DesignIcon
             name={iconName}
             size={20}
-            color={isFocused ? colors.accent : colors.onNav}
+            color={isFocused ? colors.primary : colors.onNav}
             filled={isFocused}
           />
         </View>
@@ -102,7 +102,7 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
           style={[
             styles.navLabel,
             {
-              color: isFocused ? colors.accent : colors.onNav,
+              color: isFocused ? colors.ink : colors.onNav,
               fontWeight: isFocused ? '700' : '500',
             },
           ]}
@@ -115,55 +115,48 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
 
   return (
     <View
-      pointerEvents="box-none"
       style={[
-        styles.bottomBarWrap,
+        styles.bottomBar,
+        !isDark && styles.bottomBarLightShadow,
         {
-          paddingBottom: Math.max(12, insets.bottom + 4),
-          backgroundColor: colors.canvas,
+          backgroundColor: colors.nav,
+          borderTopColor: colors.border,
+          paddingBottom: Math.max(10, insets.bottom),
         },
       ]}
     >
-      <View
-        style={[
-          styles.bottomBar,
-          styles.bottomBarLightShadow,
-          {
-            backgroundColor: colors.nav,
-            borderColor: colors.panelMuted,
-          },
-        ]}
-      >
-        <View style={styles.bottomBarInner}>
-          {renderTab(0)}
-          {renderTab(1)}
+      <View style={styles.bottomBarInner}>
+        {renderTab(0)}
+        {renderTab(1)}
 
-          <View style={styles.fabSlot}>
-            <Pressable
-              onPress={() => router.push('/task/new')}
-              accessibilityRole="button"
-              accessibilityLabel="Tambah tugas baru"
-              style={({ pressed }) => [
-                styles.centerFab,
-                {
-                  backgroundColor: colors.accent,
-                  transform: [{ scale: pressed ? 0.93 : 1 }],
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      cursor: 'pointer',
-                      boxShadow: '0 8px 22px rgba(255, 212, 38, 0.42)',
-                    } as unknown as ViewStyle)
-                  : null,
-              ]}
-            >
-              <DesignIcon name="plus" size={24} color={colors.onAccent} />
-            </Pressable>
-          </View>
-
-          {renderTab(2)}
-          {renderTab(3)}
+        <View style={styles.fabSlot}>
+          <Pressable
+            onPress={() => router.push('/task/new')}
+            accessibilityRole="button"
+            accessibilityLabel="Tambah tugas baru"
+            style={({ pressed }) => [
+              styles.centerFab,
+              {
+                backgroundColor: colors.primary,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              },
+              Platform.OS === 'web'
+                ? ({
+                    cursor: 'pointer',
+                    backgroundImage: `linear-gradient(135deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 55%, ${colors.gradientEnd} 100%)`,
+                    boxShadow: isDark
+                      ? '0 8px 22px rgba(56, 189, 248, 0.25)'
+                      : '0 8px 20px rgba(11, 94, 215, 0.28)',
+                  } as unknown as ViewStyle)
+                : null,
+            ]}
+          >
+            <DesignIcon name="plus" size={24} color={colors.onPrimary} />
+          </Pressable>
         </View>
+
+        {renderTab(2)}
+        {renderTab(3)}
       </View>
     </View>
   );
@@ -415,7 +408,7 @@ export default function TabsLayout() {
                   {
                     marginLeft: 16,
                     backgroundColor: colors.surface,
-                    borderWidth: 0,
+                    borderColor: colors.border,
                   },
                   Platform.OS === 'web'
                     ? ({ cursor: 'pointer' } as ViewStyle)
@@ -440,7 +433,7 @@ export default function TabsLayout() {
                   {
                     marginRight: 16,
                     backgroundColor: colors.surface,
-                    borderWidth: 0,
+                    borderColor: colors.border,
                   },
                   Platform.OS === 'web'
                     ? ({ cursor: 'pointer' } as ViewStyle)
@@ -474,74 +467,65 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#131229',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  bottomBarWrap: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
-    alignItems: 'center',
   },
   bottomBar: {
-    width: '100%',
-    maxWidth: 460,
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
+    borderTopWidth: 1,
+    paddingTop: 8,
+    paddingHorizontal: 8,
   },
   bottomBarLightShadow: {
-    shadowColor: '#131229',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 14,
+    elevation: 8,
   },
   bottomBarInner: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-around',
+    maxWidth: 520,
     width: '100%',
+    alignSelf: 'center',
   },
   navSlot: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    gap: 2,
+    minHeight: 48,
+    gap: 3,
   },
   navIconWrap: {
-    width: 38,
-    height: 28,
-    borderRadius: 999,
+    width: 40,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navLabel: {
     fontFamily: AppFonts.sans,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 10.5,
+    lineHeight: 13,
   },
   fabSlot: {
-    width: 58,
+    width: 66,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: -20,
   },
   centerFab: {
-    width: 48,
-    height: 48,
-    borderRadius: 999,
+    width: 52,
+    height: 52,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 6,
+    elevation: 8,
   },
   sidebar: {
     width: AppLayout.sidebarWidth,

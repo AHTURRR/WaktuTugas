@@ -166,21 +166,21 @@ export function ScheduleVisualizerCard({
         };
       case 'proposedSession':
         return {
-          bg: colors.pastelAmberBg,
-          fg: colors.pastelAmberFg,
+          bg: colors.primarySoft,
+          fg: colors.onPrimarySoft,
           accent: colors.accent,
         };
       case 'plannedSession':
         return {
-          bg: colors.pastelIndigoBg,
-          fg: colors.pastelIndigoFg,
+          bg: colors.infoBg,
+          fg: colors.infoInk,
           accent: colors.primary,
         };
       case 'activity':
         return {
-          bg: colors.pastelSkyBg,
-          fg: colors.pastelSkyFg,
-          accent: colors.pastelSkyFg,
+          bg: colors.warningBg,
+          fg: colors.warningInk,
+          accent: colors.warningInk,
         };
       default:
         return {
@@ -304,9 +304,8 @@ export function ScheduleVisualizerCard({
           style={[
             styles.modeSwitch,
             {
-              backgroundColor: colors.panel,
-              borderColor: colors.panelMuted,
-              borderRadius: 999,
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -326,8 +325,7 @@ export function ScheduleVisualizerCard({
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.modeBtn,
-                  { borderRadius: 999 },
-                  active && { backgroundColor: colors.accent },
+                  active && { backgroundColor: colors.surface },
                   Platform.OS === 'web'
                     ? ({ cursor: 'pointer' } as ViewStyle)
                     : null,
@@ -336,12 +334,7 @@ export function ScheduleVisualizerCard({
                 <Text
                   style={[
                     styles.modeText,
-                    {
-                      color: active
-                        ? colors.onAccent
-                        : 'rgba(255, 255, 255, 0.78)',
-                      fontWeight: active ? '800' : '600',
-                    },
+                    { color: active ? colors.ink : colors.inkMuted },
                   ]}
                 >
                   {opt.label}

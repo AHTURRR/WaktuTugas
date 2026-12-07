@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, RefreshControl, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { BrandLogo } from '../../src/components/BrandLogo';
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { KpiSkeleton, ListCardSkeleton } from '../../src/components/SkeletonLoader';
@@ -289,172 +288,6 @@ export default function HomeScreen() {
           },
         ]}
       />
-
-      {tasks.length > 0 ? (
-        (() => {
-          const doneCount = tasks.filter((t) => t.remainingMinutes === 0).length;
-          const urgentCount = overdue.length + todaySessions.length;
-          const totalMix = Math.max(1, doneCount + urgentCount + upcomingActive.length);
-          const donePct = Math.round((doneCount / totalMix) * 100);
-          const urgentPct = Math.round((urgentCount / totalMix) * 100);
-          const restPct = Math.max(0, 100 - donePct - urgentPct);
-          return (
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: 4,
-                marginBottom: AppLayout.space12,
-              }}
-            >
-              <View
-                style={{
-                  flex: Math.max(1, donePct || 18),
-                  backgroundColor: colors.primary,
-                  borderTopLeftRadius: 22,
-                  borderBottomLeftRadius: 22,
-                  borderTopRightRadius: 8,
-                  borderBottomRightRadius: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: -12,
-                    right: -12,
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    backgroundColor: 'rgba(255,255,255,0.14)',
-                  }}
-                />
-                <Text
-                  style={{
-                    fontFamily: AppFonts.mono,
-                    fontSize: 16,
-                    fontWeight: '800',
-                    color: '#FFFFFF',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {donePct}%
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: AppFonts.sans,
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: 'rgba(255,255,255,0.85)',
-                    marginTop: 2,
-                  }}
-                >
-                  Selesai
-                </Text>
-              </View>
-              <View
-                style={{
-                  flex: Math.max(1, urgentPct || 18),
-                  backgroundColor: '#FFD6EC',
-                  borderRadius: 8,
-                  paddingHorizontal: 10,
-                  paddingVertical: 10,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    bottom: -14,
-                    right: -10,
-                    width: 34,
-                    height: 34,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(184, 20, 80, 0.08)',
-                    transform: [{ rotate: '20deg' }],
-                  }}
-                />
-                <Text
-                  style={{
-                    fontFamily: AppFonts.mono,
-                    fontSize: 16,
-                    fontWeight: '800',
-                    color: '#131229',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {urgentPct}%
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: AppFonts.sans,
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: '#4B2440',
-                    marginTop: 2,
-                  }}
-                >
-                  Hari ini
-                </Text>
-              </View>
-              <View
-                style={{
-                  flex: Math.max(1, restPct || 18),
-                  backgroundColor: colors.panel,
-                  borderTopRightRadius: 22,
-                  borderBottomRightRadius: 22,
-                  borderTopLeftRadius: 8,
-                  borderBottomLeftRadius: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: -10,
-                    right: -10,
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    backgroundColor: 'rgba(255, 212, 38, 0.16)',
-                  }}
-                />
-                <Text
-                  style={{
-                    fontFamily: AppFonts.mono,
-                    fontSize: 16,
-                    fontWeight: '800',
-                    color: '#FFFFFF',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {restPct}%
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: AppFonts.sans,
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: 'rgba(255,255,255,0.78)',
-                    marginTop: 2,
-                  }}
-                >
-                  Mendatang
-                </Text>
-              </View>
-            </View>
-          );
-        })()
-      ) : null}
     </>
   );
 
@@ -1029,128 +862,48 @@ export default function HomeScreen() {
       ) : isDesktop ? (
         <ResponsiveColumns primary={primaryColumn} secondary={secondaryColumn} />
       ) : tasks.length === 0 ? (
-        /* iOS-style Native Mobile New-User Dashboard (Clean, Centered, Zero Empty Clutter) */
+        /* Clean Organic Mobile New-User Dashboard (Tenang, Rapi, 1 Layar) */
         <View style={{ paddingTop: 6, gap: 14 }}>
-          <View style={{ alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
-            <BrandLogo size={68} style={{ borderWidth: 0 }} />
-            <Text
-              style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 24,
-                lineHeight: 30,
-                fontWeight: '800',
-                letterSpacing: -0.5,
-                color: colors.ink,
-                textAlign: 'center',
-              }}
-            >
-              {firstName ? `Halo, ${firstName}` : 'Selamat datang'}
-            </Text>
-            <Text
-              style={[
-                uiTextStyles.bodyMedium,
-                { color: colors.inkSecondary, textAlign: 'center' },
-              ]}
-            >
-              Belum ada tugas tercatat. Mulai atur jadwal belajarmu dalam 30 detik.
-            </Text>
-          </View>
+          <FocusPanel
+            useBrandLogo
+            eyebrow={firstName ? `${greetingPrefix}, ${firstName.toUpperCase()}` : greetingPrefix}
+            icon="calendar"
+            title={firstName ? `Selamat datang, ${firstName}.` : 'Selamat datang di WaktuTugas.'}
+            description="Belum ada tugas tercatat. Mulai cepat dalam 30 detik untuk menyusun jadwal belajar 14 hari."
+            footer={
+              <AppButton
+                label="Mulai Cepat 30 Detik"
+                icon="arrowRight"
+                highlighted
+                onPress={() => router.push('/setup')}
+              />
+            }
+          />
 
-          {/* Primary Cobalt Quick-Start Card */}
-          <View
-            style={{
-              backgroundColor: colors.primary,
-              borderRadius: 24,
-              padding: 20,
-              overflow: 'hidden',
-              shadowColor: '#3B49FF',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.18,
-              shadowRadius: 18,
-              elevation: 4,
-            }}
-          >
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: -26,
-                right: -22,
-                width: 110,
-                height: 110,
-                borderRadius: 36,
-                backgroundColor: 'rgba(255,255,255,0.1)',
-                transform: [{ rotate: '16deg' }],
-              }}
-            />
-            <Text
-              style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 12,
-                fontWeight: '700',
-                color: colors.accent,
-                letterSpacing: 0.6,
-                marginBottom: 4,
-              }}
-            >
-              REKOMENDASI UNTUK AKUN BARU
-            </Text>
-            <Text
-              style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 20,
-                lineHeight: 26,
-                fontWeight: '800',
-                color: '#FFFFFF',
-                marginBottom: 6,
-              }}
-            >
-              Mulai Cepat 30 Detik
-            </Text>
+          <View>
             <Text
               style={[
                 uiTextStyles.bodySmall,
                 {
-                  color: 'rgba(255,255,255,0.86)',
-                  lineHeight: 19,
-                  marginBottom: 16,
+                  color: colors.inkMuted,
+                  fontWeight: '700',
+                  marginLeft: 6,
+                  marginBottom: 8,
+                  letterSpacing: 0.4,
                 },
               ]}
             >
-              Pilih jam kosong mingguan dan 1 tugas pertama, jadwal 14 hari langsung tersusun otomatis.
-            </Text>
-            <AppButton
-              label="Atur Jadwal Pertamaku"
-              icon="arrowRight"
-              highlighted
-              onPress={() => router.push('/setup')}
-            />
-          </View>
-
-          {/* iOS Inset Grouped List — 3 Quick Actions */}
-          <View>
-            <Text
-              style={{
-                fontFamily: AppFonts.sans,
-                fontSize: 12,
-                fontWeight: '700',
-                color: colors.inkMuted,
-                marginLeft: 12,
-                marginBottom: 6,
-                letterSpacing: 0.5,
-              }}
-            >
-              ATAU MULAI SATU PER SATU
+              LANGKAH AWAL
             </Text>
             <PaperCard style={{ paddingVertical: 4, paddingHorizontal: 14 }}>
               {(
                 [
                   {
                     icon: 'plus' as const,
-                    bg: colors.pastelIndigoBg,
-                    fg: colors.pastelIndigoFg,
+                    bg: colors.pastelGreenBg,
+                    fg: colors.pastelGreenFg,
                     title: 'Tambah tugas pertama',
-                    sub: 'Catat judul, mata kuliah, dan deadline',
+                    sub: 'Catat judul, mata kuliah, dan tenggat',
                     onPress: () => router.push('/task/new'),
                   },
                   {
@@ -1163,8 +916,8 @@ export default function HomeScreen() {
                   },
                   {
                     icon: 'clock' as const,
-                    bg: colors.pastelGreenBg,
-                    fg: colors.pastelGreenFg,
+                    bg: colors.pastelIndigoBg,
+                    fg: colors.pastelIndigoFg,
                     title: 'Atur jam kosong & kalender',
                     sub: 'Tentukan jam luang atau tarik Google Calendar',
                     onPress: () => router.push('/(tabs)/time'),
@@ -1228,11 +981,11 @@ export default function HomeScreen() {
         <>
           {heroAndKpi}
 
-          {/* Mobile Compact Segmented Switcher — Midnight Pill + Butter Yellow active (reference style) */}
+          {/* Mobile Compact Segmented Switcher — semua konten dalam 1 layar tanpa scroll panjang */}
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: colors.panel,
+              backgroundColor: colors.surfaceMuted,
               borderRadius: 999,
               padding: 4,
               gap: 4,
@@ -1256,15 +1009,15 @@ export default function HomeScreen() {
                     paddingVertical: 8,
                     borderRadius: 999,
                     alignItems: 'center',
-                    backgroundColor: selected ? colors.accent : 'transparent',
+                    backgroundColor: selected ? colors.panel : 'transparent',
                   }}
                 >
                   <Text
                     style={{
                       fontFamily: AppFonts.sans,
                       fontSize: 12.5,
-                      fontWeight: '800',
-                      color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                      fontWeight: '700',
+                      color: selected ? colors.onPanel : colors.inkSecondary,
                     }}
                   >
                     {tab.label}
