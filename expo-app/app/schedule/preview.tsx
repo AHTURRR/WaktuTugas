@@ -1,5 +1,5 @@
-import React from 'react';
-import { Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScheduleVisualizerCard } from '../../src/components/ScheduleVisualizerCard';
 import { useToast } from '../../src/components/ToastProvider';
@@ -9,11 +9,10 @@ import {
   Divider,
   EmptyState,
   ErrorNotice,
-  FocusPanel,
   Notice,
   PageContent,
   PaperCard,
-  SectionHeader,
+  SessionListRow,
   StatusBadge,
   uiTextStyles,
 } from '../../src/components/ui';
@@ -21,7 +20,7 @@ import { UNALLOCATED_REASON_LABEL } from '../../src/planner/models';
 import {
   clockLabel,
   dateLabel,
-  dateTimeLabel,
+  formatMinutesDuration,
   horizonEnd,
   minutesBetween,
 } from '../../src/planner/time';
@@ -34,6 +33,9 @@ export default function PreviewScreen() {
   const router = useRouter();
   const { showToast } = useToast();
   const { colors } = useAppTheme();
+  const [previewTab, setPreviewTab] = useState<'list' | 'calendar' | 'alloc'>(
+    'list',
+  );
 
   const p = planner.preview;
   if (!p) {
@@ -62,6 +64,9 @@ export default function PreviewScreen() {
     (sum, s) => sum + minutesBetween(s.startsAt, s.endsAt),
     0,
   );
+  const activeTasks = planner.snapshot.tasks.filter(
+    (t) => t.remainingMinutes > 0,
+  );
 
   return (
     <PageContent
@@ -73,61 +78,90 @@ export default function PreviewScreen() {
             onPress={() => router.replace('/(tabs)/schedule')}
           />
         ) : (
-          <View style={{ gap: 8 }}>
-            <Text style={[uiTextStyles.bodySmall, { color: colors.inkSecondary }]}>
-              Mengganti sesi rencana mendatang. Riwayat tetap tersimpan.
-            </Text>
-            <AppButton
-              label={planner.isPending ? 'Menyimpan…' : 'Konfirmasi jadwal'}
-              icon="check"
-              loading={planner.isPending}
-              disabled={locked || stale || planner.hasStartedPlanned}
-              onPress={async () => {
-                const ok = await planner.confirmSchedule();
-                if (ok) {
-                  showToast({
-                    message: 'Jadwal 14 hari berhasil dikonfirmasi',
-                    tone: 'success',
-                  });
-                  router.replace('/(tabs)/schedule');
-                }
-              }}
-            />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Hitung ulang"
-                  secondary
-                  compact
-                  disabled={locked}
-                  onPress={() => void planner.generatePreview()}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  label="Batal"
-                  secondary
-                  compact
-                  disabled={planner.isPending}
-                  onPress={() => router.replace('/(tabs)/schedule')}
-                />
-              </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                label={stale ? 'Hitung ulang' : 'Batal'}
+                secondary
+                compact
+                disabled={locked}
+                onPress={() => {
+                  if (stale) {
+                    void planner.generatePreview();
+                  } else {
+                    router.replace('/(tabs)/schedule');
+                  }
+                }}
+              />
+            </View>
+            <View style={{ flex: 1.8 }}>
+              <AppButton
+                label={planner.isPending ? 'Menyimpan…' : 'Konfirmasi jadwal'}
+                icon="check"
+                highlighted
+                compact
+                loading={planner.isPending}
+                disabled={locked || stale || planner.hasStartedPlanned}
+                onPress={async () => {
+                  const ok = await planner.confirmSchedule();
+                  if (ok) {
+                    showToast({
+                      message: 'Jadwal 14 hari berhasil dikonfirmasi',
+                      tone: 'success',
+                    });
+                    router.replace('/(tabs)/schedule');
+                  }
+                }}
+              />
             </View>
           </View>
         )
       }
     >
-      <SectionHeader
-        title={
-          p.sessions.length === 0 ? 'Belum ada kandidat' : 'Periksa rencana Anda'
-        }
-        subtitle="Usulan ini belum menjadi jadwal tersimpan."
-      />
+      {/* Compact Cobalt Summary Strip */}
+      <View
+        style={{
+          backgroundColor: colors.primary,
+          borderRadius: 20,
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+          marginBottom: AppLayout.space12,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#FFFFFF' }}>
+            {p.sessions.length} sesi usulan · {formatMinutesDuration(totalMinutes)}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[
+              uiTextStyles.bodySmall,
+              { color: 'rgba(255,255,255,0.82)', marginTop: 1 },
+            ]}
+          >
+            Belum tersimpan · ketuk Konfirmasi untuk menerapkan
+          </Text>
+        </View>
+        <StatusBadge
+          label={
+            stale
+              ? 'Kedaluwarsa'
+              : p.unallocated.length > 0
+                ? 'Kurang slot'
+                : 'Siap simpan'
+          }
+          tone={stale || p.unallocated.length > 0 ? 'warning' : 'success'}
+        />
+      </View>
 
       {stale ? (
         <Notice
-          title="Pratinjau kedaluwarsa · belum tersimpan"
-          message="Data berubah atau waktu sesi sudah lewat. Hitung ulang sebelum konfirmasi."
+          title="Pratinjau kedaluwarsa"
+          message="Data berubah atau waktu sesi sudah lewat. Ketuk Hitung ulang."
           tone="warning"
         />
       ) : null}
@@ -142,30 +176,64 @@ export default function PreviewScreen() {
 
       <ErrorNotice message={planner.error} />
 
-      <FocusPanel
-        eyebrow="USULAN / 14 TANGGAL"
-        icon="calendar"
-        title={`${p.sessions.length} sesi usulan`}
-        description={`${dateTimeLabel(p.windowStart)}\n${dateTimeLabel(p.windowEnd)}`}
-        footer={
-          <Text style={[uiTextStyles.bodySmall, { color: colors.onPanel }]}>
-            Dibuat {dateTimeLabel(p.generatedAt)} · revisi {p.inputRevision}
-          </Text>
-        }
-      />
+      {/* Midnight Pill 3-Tab Switcher */}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: colors.panel,
+          borderRadius: 999,
+          padding: 4,
+          gap: 4,
+          marginBottom: AppLayout.space12,
+        }}
+      >
+        {(
+          [
+            { id: 'list', label: `Sesi (${p.sessions.length})` },
+            { id: 'calendar', label: 'Kalender' },
+            { id: 'alloc', label: `Alokasi (${activeTasks.length})` },
+          ] as const
+        ).map((tab) => {
+          const selected = previewTab === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => setPreviewTab(tab.id)}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 999,
+                alignItems: 'center',
+                backgroundColor: selected ? colors.accent : 'transparent',
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 12,
+                  fontWeight: '800',
+                  color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                }}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-      {p.unallocated.length > 0 ? (
+      {p.unallocated.length > 0 && previewTab !== 'calendar' ? (
         <PaperCard color={colors.warningBg} borderColor={colors.warningInk}>
           <Text
             style={[
               uiTextStyles.titleMedium,
-              { color: colors.ink, marginBottom: 8 },
+              { color: colors.ink, marginBottom: 6 },
             ]}
           >
-            Pekerjaan belum tertampung
+            Belum tertampung ({p.unallocated.length})
           </Text>
           {p.unallocated.map((u) => (
-            <View key={`${u.taskId}-${u.reason}`} style={{ marginBottom: 8 }}>
+            <View key={`${u.taskId}-${u.reason}`} style={{ marginBottom: 6 }}>
               <Text
                 style={[
                   uiTextStyles.bodyMedium,
@@ -180,12 +248,11 @@ export default function PreviewScreen() {
                   { fontWeight: '700', color: colors.warningInk },
                 ]}
               >
-                {u.minutes} menit belum tertampung ·{' '}
-                {UNALLOCATED_REASON_LABEL[u.reason]}
+                {u.minutes} mnt · {UNALLOCATED_REASON_LABEL[u.reason]}
               </Text>
             </View>
           ))}
-          <View style={{ alignItems: 'flex-start', marginTop: 4 }}>
+          <View style={{ alignItems: 'flex-start', marginTop: 2 }}>
             <AppTextButton
               label="Mengapa masih kurang?"
               icon="arrowRight"
@@ -193,103 +260,19 @@ export default function PreviewScreen() {
             />
           </View>
         </PaperCard>
-      ) : (
-        <Notice
-          title="Kapasitas mencukupi"
-          message="Seluruh sisa pekerjaan tertampung dalam jendela ini."
-          tone="success"
-        />
-      )}
+      ) : null}
 
-      <ScheduleVisualizerCard usePreview />
-
-      {p.sessions.length === 0 ? (
-        <EmptyState
-          title="Tidak ada sesi usulan"
-          message="Periksa tugas aktif, tenggat, serta waktu bersih yang diizinkan. Jadwal tersimpan tidak berubah."
-        />
-      ) : (
-        <PaperCard>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: AppLayout.space12,
-            }}
-          >
-            <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
-              Sesi usulan
-            </Text>
-            <StatusBadge label={`${totalMinutes} menit`} tone="info" />
-          </View>
-
-          {p.sessions.map((s, idx) => {
-            const curDate = dateLabel(s.startsAt);
-            const prevDate =
-              idx > 0 ? dateLabel(p.sessions[idx - 1].startsAt) : null;
-            const dur = minutesBetween(s.startsAt, s.endsAt);
-            return (
-              <View key={`${s.taskId}-${s.startsAt.toISOString()}`}>
-                {curDate !== prevDate ? (
-                  <Text
-                    style={[
-                      uiTextStyles.titleMedium,
-                      {
-                        color: colors.ink,
-                        marginTop: idx === 0 ? 0 : 12,
-                        marginBottom: 6,
-                      },
-                    ]}
-                  >
-                    {curDate}
-                  </Text>
-                ) : null}
-                <View style={{ paddingVertical: 8 }}>
-                  <Text
-                    style={[uiTextStyles.mono, { color: colors.onPrimarySoft }]}
-                  >
-                    {clockLabel(s.startsAt)} – {clockLabel(s.endsAt)} WIB
-                  </Text>
-                  <Text
-                    style={[
-                      uiTextStyles.titleMedium,
-                      { color: colors.ink, marginTop: 4 },
-                    ]}
-                  >
-                    {planner.taskById(s.taskId)?.title ?? s.taskId}
-                  </Text>
-                  <Text
-                    style={[
-                      uiTextStyles.bodySmall,
-                      { color: colors.inkSecondary, marginTop: 2 },
-                    ]}
-                  >
-                    {s.taskId} · {dur} menit · Usulan
-                  </Text>
-                </View>
-                {idx < p.sessions.length - 1 ? <Divider /> : null}
-              </View>
-            );
-          })}
-          <Text
-            style={[
-              uiTextStyles.bodySmall,
-              { color: colors.inkMuted, marginTop: AppLayout.space8 },
-            ]}
-          >
-            Semua jam WIB · usulan, bukan agenda tersimpan
-          </Text>
-        </PaperCard>
-      )}
-
-      {/* Ringkasan Alokasi / Sisa Kebutuhan per Tugas Aktif */}
-      {planner.snapshot.tasks.some((t) => t.remainingMinutes > 0) ? (
-        <PaperCard>
-          <SectionHeader title="Alokasi / sisa kebutuhan" />
-          {planner.snapshot.tasks
-            .filter((t) => t.remainingMinutes > 0)
-            .map((task) => {
+      {previewTab === 'calendar' ? (
+        <ScheduleVisualizerCard usePreview />
+      ) : previewTab === 'alloc' ? (
+        activeTasks.length === 0 ? (
+          <EmptyState
+            title="Tidak ada tugas aktif"
+            message="Semua tugas sudah tuntas."
+          />
+        ) : (
+          <PaperCard style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
+            {activeTasks.map((task, idx) => {
               const allocated = p.sessions
                 .filter((s) => s.taskId === task.id)
                 .reduce(
@@ -298,39 +281,93 @@ export default function PreviewScreen() {
                 );
               const deficit = Math.max(0, task.remainingMinutes - allocated);
               return (
-                <View key={task.id} style={{ marginBottom: 10 }}>
-                  <Text
-                    style={[
-                      uiTextStyles.bodyMedium,
-                      { fontWeight: '700', color: colors.ink },
-                    ]}
+                <View key={task.id}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 10,
+                      gap: 10,
+                    }}
                   >
-                    {task.title}
-                  </Text>
-                  <Text
-                    style={[
-                      uiTextStyles.bodySmall,
-                      { color: colors.inkSecondary, marginTop: 2 },
-                    ]}
-                  >
-                    Terjadwal {allocated} dari {task.remainingMinutes} menit ·
-                    kurang {deficit}
-                  </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          uiTextStyles.bodyMedium,
+                          { fontWeight: '700', color: colors.ink },
+                        ]}
+                      >
+                        {task.title}
+                      </Text>
+                      <Text
+                        style={[
+                          uiTextStyles.bodySmall,
+                          { color: colors.inkSecondary, marginTop: 2 },
+                        ]}
+                      >
+                        Terjadwal {allocated} / {task.remainingMinutes} mnt
+                      </Text>
+                    </View>
+                    <StatusBadge
+                      label={deficit > 0 ? `Kurang ${deficit}m` : 'Penuh'}
+                      tone={deficit > 0 ? 'warning' : 'success'}
+                    />
+                  </View>
+                  {idx < activeTasks.length - 1 ? <Divider /> : null}
                 </View>
               );
             })}
+          </PaperCard>
+        )
+      ) : p.sessions.length === 0 ? (
+        <EmptyState
+          title="Tidak ada sesi usulan"
+          message="Periksa tugas aktif, tenggat, serta waktu luang yang diizinkan."
+        />
+      ) : (
+        <PaperCard style={{ paddingVertical: 8, paddingHorizontal: 8 }}>
+          {p.sessions.map((s, idx) => {
+            const curDate = dateLabel(s.startsAt);
+            const prevDate =
+              idx > 0 ? dateLabel(p.sessions[idx - 1].startsAt) : null;
+            const dur = minutesBetween(s.startsAt, s.endsAt);
+            const task = planner.taskById(s.taskId);
+            return (
+              <View key={`${s.taskId}-${s.startsAt.toISOString()}`}>
+                {curDate !== prevDate ? (
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      {
+                        color: colors.inkMuted,
+                        fontWeight: '800',
+                        letterSpacing: 0.4,
+                        paddingHorizontal: 8,
+                        marginTop: idx === 0 ? 2 : 12,
+                        marginBottom: 4,
+                      },
+                    ]}
+                  >
+                    {curDate.toUpperCase()}
+                  </Text>
+                ) : null}
+                <SessionListRow
+                  startClock={clockLabel(s.startsAt)}
+                  durationLabel={`${dur} mnt`}
+                  title={task?.title ?? s.taskId}
+                  subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${task?.course ? ` · ${task.course}` : ''}`}
+                  statusText="Usulan"
+                  statusTone="info"
+                  onPress={() => {}}
+                />
+                {idx < p.sessions.length - 1 ? <Divider /> : null}
+              </View>
+            );
+          })}
         </PaperCard>
-      ) : null}
-
-      <Text
-        style={[
-          uiTextStyles.bodySmall,
-          { color: colors.inkMuted, marginBottom: AppLayout.space12 },
-        ]}
-      >
-        Kandidat valid boleh dikonfirmasi meski ada kekurangan. Konfirmasi
-        mengganti sesi mendatang; riwayat tetap ada.
-      </Text>
+      )}
     </PageContent>
   );
 }
