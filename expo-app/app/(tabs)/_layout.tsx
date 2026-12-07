@@ -403,52 +403,50 @@ export default function TabsLayout() {
             headerShown: !isDesktop,
             headerStyle: { backgroundColor: colors.canvas },
             headerShadowVisible: false,
-            headerTitleAlign: 'center',
+            headerTitleAlign: 'left',
             headerTitle: () => <BrandHeaderTitle />,
-            headerLeft: () => (
-              <Pressable
-                onPress={() => setPreference(isDark ? 'light' : 'dark')}
-                accessibilityRole="button"
-                accessibilityLabel="Ubah tema"
-                style={[
-                  styles.headerIconBtn,
-                  {
-                    marginLeft: 16,
-                    backgroundColor: colors.surface,
-                    borderWidth: 0,
-                  },
-                  Platform.OS === 'web'
-                    ? ({ cursor: 'pointer' } as ViewStyle)
-                    : null,
-                ]}
-              >
-                <DesignIcon
-                  name={isDark ? 'sun' : 'moon'}
-                  size={18}
-                  color={colors.ink}
-                  filled
-                />
-              </Pressable>
-            ),
             headerRight: () => (
-              <Pressable
-                onPress={() => router.push('/account')}
-                accessibilityRole="button"
-                accessibilityLabel="Akun Anda"
-                style={[
-                  styles.headerIconBtn,
-                  {
-                    marginRight: 16,
-                    backgroundColor: colors.surface,
-                    borderWidth: 0,
-                  },
-                  Platform.OS === 'web'
-                    ? ({ cursor: 'pointer' } as ViewStyle)
-                    : null,
-                ]}
-              >
-                <DesignIcon name="user" size={19} color={colors.ink} />
-              </Pressable>
+              <View style={styles.headerActions}>
+                <Pressable
+                  onPress={() => setPreference(isDark ? 'light' : 'dark')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ubah tema"
+                  style={[
+                    styles.headerIconBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderWidth: 0,
+                    },
+                    Platform.OS === 'web'
+                      ? ({ cursor: 'pointer' } as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <DesignIcon
+                    name={isDark ? 'sun' : 'moon'}
+                    size={18}
+                    color={colors.ink}
+                    filled
+                  />
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/account')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Akun Anda"
+                  style={[
+                    styles.headerIconBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderWidth: 0,
+                    },
+                    Platform.OS === 'web'
+                      ? ({ cursor: 'pointer' } as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <DesignIcon name="user" size={19} color={colors.ink} />
+                </Pressable>
+              </View>
             ),
           }}
         >
