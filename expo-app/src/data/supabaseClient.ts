@@ -29,12 +29,16 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
   if (!clientSingleton) {
     const secureStorage = getPlatformSecureStorage();
+    const isWebCallbackHandoff =
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      window.location.pathname.startsWith('/auth/callback');
     clientSingleton = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         storage: secureStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: Platform.OS === 'web',
+        detectSessionInUrl: Platform.OS === 'web' && !isWebCallbackHandoff,
       },
     });
   }

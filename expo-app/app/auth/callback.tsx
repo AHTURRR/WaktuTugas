@@ -4,6 +4,11 @@ import { AppButton, uiTextStyles } from '../../src/components/ui';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppFonts } from '../../src/theme/tokens';
 
+const INITIAL_WEB_HREF =
+  Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.href
+    : null;
+
 function isAllowedAppRedirect(raw: string): boolean {
   const trimmed = raw.trim();
   return trimmed.startsWith('exp://') || trimmed.startsWith('waktutugas://');
@@ -11,7 +16,8 @@ function isAllowedAppRedirect(raw: string): boolean {
 
 function buildTargetDeepLink(): string | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-  const url = new URL(window.location.href);
+  const href = INITIAL_WEB_HREF || window.location.href;
+  const url = new URL(href);
   const appRedirect = url.searchParams.get('app_redirect');
   if (!appRedirect || !isAllowedAppRedirect(appRedirect)) return null;
 
@@ -25,7 +31,7 @@ function buildTargetDeepLink(): string | null {
   const queryStr = forwardedParams.toString();
   const separator = appRedirect.includes('?') ? '&' : '?';
   const withQuery = queryStr ? `${appRedirect}${separator}${queryStr}` : appRedirect;
-  const hash = window.location.hash || '';
+  const hash = url.hash || window.location.hash || '';
   return `${withQuery}${hash}`;
 }
 
@@ -37,10 +43,7 @@ export default function AuthCallbackScreen() {
     if (!deepLink || Platform.OS !== 'web' || typeof window === 'undefined') {
       return;
     }
-    const timer = setTimeout(() => {
-      window.location.replace(deepLink);
-    }, 120);
-    return () => clearTimeout(timer);
+    window.location.replace(deepLink);
   }, [deepLink]);
 
   return (
