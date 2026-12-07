@@ -64,6 +64,7 @@ export default function TimeScreen() {
   const [copyFromDay, setCopyFromDay] = useState<number>(1);
   const [copyTargets, setCopyTargets] = useState<Set<number>>(new Set());
   const [showAllCleanSlots, setShowAllCleanSlots] = useState(false);
+  const [mobileTimeTab, setMobileTimeTab] = useState<'windows' | 'activities' | 'slots'>('windows');
 
   const available = expandWindows(planner.snapshot, planner.now);
   const totalMinutes = available.reduce((sum, w) => sum + w.minutes, 0);
@@ -223,6 +224,7 @@ export default function TimeScreen() {
           />
         ) : null}
 
+        {isDesktop ? (
         <ResponsiveColumns
           primary={
             <>
@@ -411,6 +413,244 @@ export default function TimeScreen() {
             </>
           }
         />
+        ) : (
+          /* Mobile Stacked Minimalist Layout (Zero Long Vertical Scroll) */
+          <View>
+            <FocusPanel
+              eyebrow="KAPASITAS BERSIH / 14 HARI"
+              icon="clock"
+              title={formatMinutesDuration(totalMinutes)}
+              description={`${planner.snapshot.timeWindows.length} jam luang · ${planner.snapshot.activities.length} kegiatan · ${available.length} slot`}
+              footer={
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      label="+ Waktu"
+                      icon="plus"
+                      highlighted
+                      compact
+                      disabled={locked}
+                      onPress={() => openForm({ activity: false })}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppButton
+                      label="+ Kegiatan"
+                      icon="calendar"
+                      secondary
+                      compact
+                      disabled={locked}
+                      onPress={() => openForm({ activity: true })}
+                    />
+                  </View>
+                </View>
+              }
+            />
+
+            {/* Single-Row Compact Tools */}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 6,
+                marginBottom: AppLayout.space12,
+              }}
+            >
+              {(
+                [
+                  {
+                    label: 'Istirahat',
+                    icon: 'moon' as const,
+                    disabled: locked,
+                    onPress: () => {
+                      setCustomRestDate(tomorrowIso);
+                      setRestModalOpen(true);
+                    },
+                  },
+                  {
+                    label: 'Salin Hari',
+                    icon: 'copy' as const,
+                    disabled: locked || weeklyDays.length === 0,
+                    onPress: handleOpenCopyModal,
+                  },
+                  {
+                    label: 'Impor .ics',
+                    icon: 'upload' as const,
+                    disabled: locked,
+                    onPress: () => router.push('/time/import'),
+                  },
+                ] as const
+              ).map((tool) => (
+                <Pressable
+                  key={tool.label}
+                  disabled={tool.disabled}
+                  onPress={tool.onPress}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    paddingVertical: 9,
+                    borderRadius: 999,
+                    backgroundColor: colors.surface,
+                    opacity: tool.disabled ? 0.45 : 1,
+                  }}
+                >
+                  <DesignIcon name={tool.icon} size={14} color={colors.primary} />
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.ink, fontWeight: '700' },
+                    ]}
+                  >
+                    {tool.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* Midnight Pill 3-Tab Switcher */}
+            <View
+              style={{
+                flexDirection: 'row',
+                backgroundColor: colors.panel,
+                borderRadius: 999,
+                padding: 4,
+                gap: 4,
+                marginBottom: AppLayout.space12,
+              }}
+            >
+              {(
+                [
+                  { id: 'windows', label: `Jam Luang (${planner.snapshot.timeWindows.length})` },
+                  { id: 'activities', label: `Kegiatan (${planner.snapshot.activities.length})` },
+                  { id: 'slots', label: `Slot (${available.length})` },
+                ] as const
+              ).map((tab) => {
+                const selected = mobileTimeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setMobileTimeTab(tab.id)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      backgroundColor: selected ? colors.accent : 'transparent',
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '800',
+                        color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                      }}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <ErrorNotice message={planner.error} />
+
+            {mobileTimeTab === 'windows' ? (
+              planner.snapshot.timeWindows.length === 0 ? (
+                <EmptyState
+                  title="Belum ada jam luang"
+                  message="Ketuk + Waktu di atas untuk menentukan jam belajar."
+                />
+              ) : (
+                <PaperCard>
+                  {planner.snapshot.timeWindows.map((w, idx) =>
+                    renderWindowRow(
+                      w,
+                      false,
+                      idx === planner.snapshot.timeWindows.length - 1,
+                    ),
+                  )}
+                </PaperCard>
+              )
+            ) : mobileTimeTab === 'activities' ? (
+              planner.snapshot.activities.length === 0 ? (
+                <EmptyState
+                  title="Belum ada kegiatan"
+                  message="Tambahkan jadwal kuliah atau acara tetap bila perlu."
+                />
+              ) : (
+                <PaperCard>
+                  {planner.snapshot.activities.map((a, idx) =>
+                    renderWindowRow(
+                      a,
+                      true,
+                      idx === planner.snapshot.activities.length - 1,
+                    ),
+                  )}
+                </PaperCard>
+              )
+            ) : available.length === 0 ? (
+              <EmptyState
+                title="Slot bersih 0 menit"
+                message="Tambahkan Jam Luang terlebih dahulu agar slot belajar muncul."
+              />
+            ) : (
+              <PaperCard>
+                {(showAllCleanSlots ? available : available.slice(0, 8)).map(
+                  (slot, idx, arr) => (
+                    <View key={`${slot.start.toISOString()}-${idx}`}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          paddingVertical: 6,
+                        }}
+                      >
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Text
+                            style={[
+                              uiTextStyles.bodyMedium,
+                              { color: colors.ink, fontWeight: '600' },
+                            ]}
+                          >
+                            {dateLabel(slot.start)}
+                          </Text>
+                          <Text
+                            style={[
+                              uiTextStyles.mono,
+                              { color: colors.inkSecondary, marginTop: 2 },
+                            ]}
+                          >
+                            {clockLabel(slot.start)}–{clockLabel(slot.end)} WIB
+                          </Text>
+                        </View>
+                        <StatusBadge label={`${slot.minutes} mnt`} tone="info" />
+                      </View>
+                      {idx < arr.length - 1 ? <Divider /> : null}
+                    </View>
+                  ),
+                )}
+                {available.length > 8 ? (
+                  <View style={{ marginTop: AppLayout.space12 }}>
+                    <AppButton
+                      label={
+                        showAllCleanSlots
+                          ? 'Ringkas daftar (8 slot)'
+                          : `Lihat semua (${available.length} slot)`
+                      }
+                      secondary
+                      compact
+                      onPress={() => setShowAllCleanSlots((v) => !v)}
+                    />
+                  </View>
+                ) : null}
+              </PaperCard>
+            )}
+          </View>
+        )}
       </PageContent>
 
       {/* Modal Mode Hari Istirahat */}

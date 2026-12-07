@@ -25,6 +25,7 @@ import {
   StatusBadge,
   StatusTone,
   uiTextStyles,
+  useIsDesktopWeb,
 } from '../../src/components/ui';
 import {
   FOCUS_MODE_META,
@@ -56,6 +57,7 @@ export default function TasksScreen() {
   const params = useLocalSearchParams<{ kelas?: string | string[] }>();
   const { colors } = useAppTheme();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktopWeb();
 
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
   const [quickEditTask, setQuickEditTask] = useState<Task | null>(null);
@@ -387,7 +389,7 @@ export default function TasksScreen() {
 
         <ErrorNotice message={planner.error} />
 
-        {allTasks.length > 0 ? (
+        {isDesktop && allTasks.length > 0 ? (
           <KpiStrip
             items={[
               {

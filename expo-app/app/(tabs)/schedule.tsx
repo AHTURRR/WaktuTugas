@@ -71,6 +71,7 @@ export default function ScheduleScreen() {
   const [syncingGoogleCalendar, setSyncingGoogleCalendar] = useState(false);
   const [cancelingGoogleCalendar, setCancelingGoogleCalendar] = useState(false);
   const [quickApplying, setQuickApplying] = useState(false);
+  const [mobileSchedTab, setMobileSchedTab] = useState<'calendar' | 'sessions' | 'tools'>('calendar');
 
   const handleQuickApplyRecommendation = async () => {
     if (quickApplying || locked || planner.hasStartedPlanned) return;
@@ -655,82 +656,138 @@ export default function ScheduleScreen() {
                 </PaperCard>
               ) : null}
 
-              <ErrorNotice message={planner.error} />
-
-              <ScheduleVisualizerCard />
-
-              <SectionHeader
-                title="Sesi terjadwal"
-                subtitle={`${sessions.length} total sesi · revisi ${planner.snapshot.revision}`}
-              />
-
-              {sessions.length === 0 ? (
-                <EmptyState
-                  title="Belum ada jadwal terkonfirmasi"
-                  message="Tekan Hitung pratinjau untuk melihat usulan sesi belajar selama 14 hari ke depan."
-                />
-              ) : (
-                <PaperCard style={{ paddingVertical: 10, paddingHorizontal: 10 }}>
-                  {sessions.map((s, idx) => {
-                    const curDate = dateLabel(s.startsAt);
-                    const prevDate =
-                      idx > 0 ? dateLabel(sessions[idx - 1].startsAt) : null;
-                    const task = planner.taskById(s.taskId);
-                    const isInvalid = invalidIds.has(s.id);
-                    const dur = minutesBetween(s.startsAt, s.endsAt);
-
+              {!isDesktop ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    backgroundColor: colors.panel,
+                    borderRadius: 999,
+                    padding: 4,
+                    gap: 4,
+                    marginBottom: AppLayout.space12,
+                  }}
+                >
+                  {(
+                    [
+                      { id: 'calendar', label: 'Kalender' },
+                      { id: 'sessions', label: `Sesi (${sessions.length})` },
+                      { id: 'tools', label: 'Alat & Sync' },
+                    ] as const
+                  ).map((tab) => {
+                    const selected = mobileSchedTab === tab.id;
                     return (
-                      <View key={s.id}>
-                        {curDate !== prevDate ? (
-                          <Text
-                            style={[
-                              uiTextStyles.bodySmall,
-                              {
-                                color: colors.inkMuted,
-                                fontWeight: '700',
-                                letterSpacing: 0.4,
-                                textTransform: 'uppercase',
-                                paddingHorizontal: 8,
-                                marginTop: idx === 0 ? 4 : 16,
-                                marginBottom: 6,
-                              },
-                            ]}
-                          >
-                            {curDate}
-                          </Text>
-                        ) : null}
-                        <SessionListRow
-                          startClock={clockLabel(s.startsAt)}
-                          durationLabel={`${dur} mnt`}
-                          title={task?.title ?? s.taskId}
-                          subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${s.remainingAfter !== null ? ` · sisa ${s.remainingAfter} mnt` : ''}`}
-                          statusText={
-                            isInvalid
-                              ? 'Perlu diperbarui'
-                              : statusLabel(s.status)
-                          }
-                          statusTone={
-                            isInvalid
-                              ? 'warning'
-                              : s.status === 'completed'
-                                ? 'success'
-                                : s.status === 'missed'
-                                  ? 'danger'
-                                  : s.status === 'cancelled'
-                                    ? 'neutral'
-                                    : 'info'
-                          }
-                          onPress={() => router.push(`/session/${s.id}`)}
-                        />
-                        {idx < sessions.length - 1 ? <Divider /> : null}
-                      </View>
+                      <Pressable
+                        key={tab.id}
+                        onPress={() => setMobileSchedTab(tab.id)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 8,
+                          borderRadius: 999,
+                          alignItems: 'center',
+                          backgroundColor: selected ? colors.accent : 'transparent',
+                        }}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '800',
+                            color: selected
+                              ? colors.onAccent
+                              : 'rgba(255,255,255,0.78)',
+                          }}
+                        >
+                          {tab.label}
+                        </Text>
+                      </Pressable>
                     );
                   })}
-                </PaperCard>
-              )}
+                </View>
+              ) : null}
+
+              <ErrorNotice message={planner.error} />
+
+              {isDesktop || mobileSchedTab === 'calendar' ? (
+                <ScheduleVisualizerCard />
+              ) : null}
+
+              {isDesktop || mobileSchedTab === 'sessions' ? (
+                <>
+                  <SectionHeader
+                    title="Sesi terjadwal"
+                    subtitle={`${sessions.length} total sesi · revisi ${planner.snapshot.revision}`}
+                  />
+
+                  {sessions.length === 0 ? (
+                    <EmptyState
+                      title="Belum ada jadwal terkonfirmasi"
+                      message="Tekan Hitung pratinjau untuk melihat usulan sesi belajar selama 14 hari ke depan."
+                    />
+                  ) : (
+                    <PaperCard style={{ paddingVertical: 10, paddingHorizontal: 10 }}>
+                      {sessions.map((s, idx) => {
+                        const curDate = dateLabel(s.startsAt);
+                        const prevDate =
+                          idx > 0 ? dateLabel(sessions[idx - 1].startsAt) : null;
+                        const task = planner.taskById(s.taskId);
+                        const isInvalid = invalidIds.has(s.id);
+                        const dur = minutesBetween(s.startsAt, s.endsAt);
+
+                        return (
+                          <View key={s.id}>
+                            {curDate !== prevDate ? (
+                              <Text
+                                style={[
+                                  uiTextStyles.bodySmall,
+                                  {
+                                    color: colors.inkMuted,
+                                    fontWeight: '700',
+                                    letterSpacing: 0.4,
+                                    textTransform: 'uppercase',
+                                    paddingHorizontal: 8,
+                                    marginTop: idx === 0 ? 4 : 16,
+                                    marginBottom: 6,
+                                  },
+                                ]}
+                              >
+                                {curDate}
+                              </Text>
+                            ) : null}
+                            <SessionListRow
+                              startClock={clockLabel(s.startsAt)}
+                              durationLabel={`${dur} mnt`}
+                              title={task?.title ?? s.taskId}
+                              subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${s.remainingAfter !== null ? ` · sisa ${s.remainingAfter} mnt` : ''}`}
+                              statusText={
+                                isInvalid
+                                  ? 'Perlu diperbarui'
+                                  : statusLabel(s.status)
+                              }
+                              statusTone={
+                                isInvalid
+                                  ? 'warning'
+                                  : s.status === 'completed'
+                                    ? 'success'
+                                    : s.status === 'missed'
+                                      ? 'danger'
+                                      : s.status === 'cancelled'
+                                        ? 'neutral'
+                                        : 'info'
+                              }
+                              onPress={() => router.push(`/session/${s.id}`)}
+                            />
+                            {idx < sessions.length - 1 ? <Divider /> : null}
+                          </View>
+                        );
+                      })}
+                    </PaperCard>
+                  )}
+                </>
+              ) : null}
             </>
           }
           secondary={
+            isDesktop || mobileSchedTab === 'tools' ? (
             <>
               <WeeklySummaryCard />
 
@@ -896,6 +953,7 @@ export default function ScheduleScreen() {
                 </PaperCard>
               ) : null}
             </>
+            ) : null
           }
         />
       </PageContent>
