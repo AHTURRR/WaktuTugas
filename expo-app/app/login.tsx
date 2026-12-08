@@ -8,8 +8,6 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
 import { Link } from 'expo-router';
 import { BrandLogo } from '../src/components/BrandLogo';
 import { DesignIcon } from '../src/components/DesignIcon';
@@ -393,44 +391,6 @@ export default function LoginScreen() {
           >
             Token sesi disimpan terenkripsi menggunakan Secure Store.
           </Text>
-          {__DEV__ ? (
-            <Pressable
-              onPress={() => {
-                const devRedirect =
-                  Platform.OS === 'web'
-                    ? typeof window !== 'undefined'
-                      ? window.location.origin
-                      : ''
-                    : Linking.createURL('auth/callback');
-                void Clipboard.setStringAsync(devRedirect);
-              }}
-              style={{
-                marginTop: 12,
-                padding: 10,
-                borderRadius: 12,
-                backgroundColor: colors.surfaceMuted,
-              }}
-            >
-              <Text
-                selectable
-                style={[
-                  uiTextStyles.mono,
-                  {
-                    fontSize: 11,
-                    color: colors.inkSecondary,
-                    textAlign: 'center',
-                  },
-                ]}
-              >
-                DEV Redirect (ketuk untuk salin):{'\n'}
-                {Platform.OS === 'web'
-                  ? typeof window !== 'undefined'
-                    ? window.location.origin
-                    : ''
-                  : Linking.createURL('auth/callback')}
-              </Text>
-            </Pressable>
-          ) : null}
         </>
       )}
     </PaperCard>

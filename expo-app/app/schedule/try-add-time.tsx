@@ -23,6 +23,7 @@ import { wibDateKey } from '../../src/planner/time';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 export default function TryAddTimeScreen() {
   const params = useLocalSearchParams<{
@@ -110,14 +111,15 @@ export default function TryAddTimeScreen() {
     }
 
     setIsSaving(true);
+    const rev = planner.getLatestRevision();
     const ok = await planner.saveWindow(
       createTimeWindow({
-        id: `window-${baselineRevision + 1}-${dateKey}`,
+        id: `window-${rev + 1}-${dateKey}`,
         date: dateKey,
         startMinute,
         endMinute,
       }),
-      { expectedRevision: baselineRevision },
+      { expectedRevision: rev },
     );
     if (!ok) {
       setIsSaving(false);
@@ -150,7 +152,7 @@ export default function TryAddTimeScreen() {
             cancelDisabled={isSaving}
             loading={isSaving}
             onSave={() => void handleSave()}
-            onCancel={() => router.back()}
+            onCancel={() => safeGoBack(router, '/(tabs)/schedule')}
           />
         )
       }

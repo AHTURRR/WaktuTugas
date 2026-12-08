@@ -44,6 +44,7 @@ import { usePlanner } from '../../src/state/PlannerContext';
 import { computeProportionalRemainingMinutes } from '../../src/state/plannerHelpers';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -394,7 +395,7 @@ export default function SessionScreen() {
                       const ok = await planner.submitOfflineProgressDraft(
                         session.id,
                       );
-                      if (ok) router.back();
+                      if (ok) safeGoBack(router, '/(tabs)/schedule');
                     }}
                   />
                   <AppButton

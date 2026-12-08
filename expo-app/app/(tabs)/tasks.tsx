@@ -940,7 +940,7 @@ export default function TasksScreen() {
           if (!target) return;
           const ok = await planner.deleteTask(target.id, {
             confirmed: true,
-            expectedRevision: planner.snapshot.revision,
+            expectedRevision: planner.getLatestRevision(),
           });
           if (ok) {
             showToast({

@@ -354,7 +354,7 @@ export default function TaskFormScreen() {
                 onPress={async () => {
                   const ok = await planner.fetchSnapshot();
                   if (ok && !planner.isOfflineNow()) {
-                    router.back();
+                    safeGoBack(router, '/(tabs)/tasks');
                   }
                 }}
               />

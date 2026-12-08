@@ -17,6 +17,7 @@ import {
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 function explanationFor(reason: UnallocatedReason): string {
   switch (reason) {
@@ -40,7 +41,7 @@ export default function ReasonsScreen() {
         <AppButton
           label="Kembali ke pratinjau"
           secondary
-          onPress={() => router.back()}
+          onPress={() => safeGoBack(router, '/(tabs)/schedule')}
         />
       }
     >

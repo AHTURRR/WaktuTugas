@@ -15,6 +15,7 @@ import { simulateTaskPriority } from '../../src/planner/prioritySimulation';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 export default function TryPrioritizeTaskScreen() {
   const { taskId } = useLocalSearchParams<{ taskId: string }>();
@@ -62,7 +63,7 @@ export default function TryPrioritizeTaskScreen() {
   return (
     <PageContent
       actions={
-        <AppButton label="Tutup simulasi" secondary onPress={() => router.back()} />
+        <AppButton label="Tutup simulasi" secondary onPress={() => safeGoBack(router, '/(tabs)/schedule')} />
       }
     >
       <PageHeading

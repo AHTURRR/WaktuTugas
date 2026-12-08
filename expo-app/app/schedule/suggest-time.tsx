@@ -17,6 +17,7 @@ import { shortDateLabel, timeLabel } from '../../src/planner/time';
 import { usePlanner } from '../../src/state/PlannerContext';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 export default function SuggestTimeScreen() {
   const { taskId, shortfall } = useLocalSearchParams<{
@@ -62,7 +63,7 @@ export default function SuggestTimeScreen() {
   return (
     <PageContent
       actions={
-        <AppButton label="Kembali" secondary onPress={() => router.back()} />
+        <AppButton label="Kembali" secondary onPress={() => safeGoBack(router, '/(tabs)/schedule')} />
       }
     >
       <PageHeading

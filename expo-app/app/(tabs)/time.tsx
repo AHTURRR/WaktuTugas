@@ -895,7 +895,7 @@ export default function TimeScreen() {
           if (!target) return;
           await planner.deleteWindow(target.id, {
             activity: target.activity,
-            expectedRevision: planner.snapshot.revision,
+            expectedRevision: planner.getLatestRevision(),
           });
         }}
       />

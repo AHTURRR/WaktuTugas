@@ -27,6 +27,7 @@ import { usePlanner } from '../../src/state/PlannerContext';
 import { markImportedCandidatesAsDuplicate } from '../../src/state/plannerHelpers';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppLayout } from '../../src/theme/tokens';
+import { safeGoBack } from '../../src/utils/navigation';
 
 interface ImportOutcome {
   summary: string;
@@ -179,7 +180,7 @@ export default function CalendarImportScreen() {
           <AppButton
             label="Kembali ke Waktu"
             secondary
-            onPress={() => router.back()}
+            onPress={() => safeGoBack(router, '/(tabs)/time')}
           />
         )
       }
