@@ -232,3 +232,76 @@ export const NOTE_TEMPLATES: ReadonlyArray<{
     ],
   },
 ];
+
+import { FocusMode } from './models';
+
+export interface CourseTaskTemplate {
+  id: string;
+  label: string;
+  defaultTitle: string;
+  estimatedMinutes: number;
+  focusMode: FocusMode;
+  daysUntilDeadline: number;
+  notes: () => string;
+}
+
+export const COURSE_TASK_TEMPLATES: readonly CourseTaskTemplate[] = [
+  {
+    id: 'paper',
+    label: 'Makalah',
+    defaultTitle: 'Makalah / Essay',
+    estimatedMinutes: 180,
+    focusMode: 'deep',
+    daysUntilDeadline: 5,
+    notes: () => serializeNoteBlocks(NOTE_TEMPLATES[0].blocks()),
+  },
+  {
+    id: 'slides',
+    label: 'Presentasi',
+    defaultTitle: 'Presentasi Kuliah',
+    estimatedMinutes: 120,
+    focusMode: 'standard',
+    daysUntilDeadline: 3,
+    notes: () => serializeNoteBlocks(NOTE_TEMPLATES[1].blocks()),
+  },
+  {
+    id: 'lab',
+    label: 'Praktikum',
+    defaultTitle: 'Laporan Praktikum',
+    estimatedMinutes: 150,
+    focusMode: 'deep',
+    daysUntilDeadline: 4,
+    notes: () => serializeNoteBlocks(NOTE_TEMPLATES[2].blocks()),
+  },
+  {
+    id: 'exam',
+    label: 'UTS / UAS',
+    defaultTitle: 'Persiapan Ujian',
+    estimatedMinutes: 240,
+    focusMode: 'deep',
+    daysUntilDeadline: 7,
+    notes: () =>
+      serializeNoteBlocks([
+        createNoteBlock('heading', 'Target Belajar Ujian'),
+        createNoteBlock('todo', 'Rangkum materi pertemuan 1–7', false),
+        createNoteBlock('todo', 'Kerjakan latihan soal tahun lalu', false),
+        createNoteBlock('todo', 'Review topik yang masih bingung', false),
+        createNoteBlock('callout', 'Fokus pahami konsep utama'),
+      ]),
+  },
+  {
+    id: 'group',
+    label: 'Kelompok',
+    defaultTitle: 'Tugas Kelompok',
+    estimatedMinutes: 90,
+    focusMode: 'light',
+    daysUntilDeadline: 3,
+    notes: () =>
+      serializeNoteBlocks([
+        createNoteBlock('heading', 'Koordinasi Kelompok'),
+        createNoteBlock('todo', 'Sepakati pembagian bagian', false),
+        createNoteBlock('todo', 'Kerjakan bagian masing-masing', false),
+        createNoteBlock('todo', 'Gabungkan & cek akhir bersama', false),
+      ]),
+  },
+];

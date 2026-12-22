@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -24,6 +24,10 @@ import {
   StatusBadge,
   uiTextStyles,
 } from '../../src/components/ui';
+import {
+  COURSE_TASK_TEMPLATES,
+  CourseTaskTemplate,
+} from '../../src/planner/noteBlocks';
 import { suggestCapacityMinutes } from '../../src/planner/estimationCalibration';
 import { suggestSubtaskBreakdown } from '../../src/planner/subtaskBreakdown';
 import {
@@ -366,6 +370,54 @@ export default function TaskFormScreen() {
             tone="info"
           />
         )}
+
+        {isNew ? (
+          <PaperCard>
+            <Text
+              style={[
+                uiTextStyles.bodySmall,
+                {
+                  color: colors.inkSecondary,
+                  fontWeight: '700',
+                  marginBottom: 8,
+                },
+              ]}
+            >
+              Template tugas sekali klik
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexDirection: 'row', gap: 6 }}
+            >
+              {COURSE_TASK_TEMPLATES.map((tpl: CourseTaskTemplate) => (
+                <SelectChip
+                  key={tpl.id}
+                  label={`${tpl.label} · ${tpl.estimatedMinutes}m`}
+                  selected={false}
+                  disabled={locked}
+                  onPress={() => {
+                    if (title.trim().length === 0) {
+                      setTitle(tpl.defaultTitle);
+                    }
+                    setRemainingText(String(tpl.estimatedMinutes));
+                    setFocusMode(tpl.focusMode);
+                    setNotes(tpl.notes());
+                    setTouched((prev) => ({
+                      ...prev,
+                      title: true,
+                      remaining: true,
+                    }));
+                    showToast({
+                      message: `Template "${tpl.label}" diterapkan!`,
+                      tone: 'success',
+                    });
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </PaperCard>
+        ) : null}
 
         <PaperCard>
           <SectionHeader title="Detail tugas" />

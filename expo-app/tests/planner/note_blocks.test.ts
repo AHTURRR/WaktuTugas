@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COURSE_TASK_TEMPLATES,
   MAX_NOTE_LENGTH,
   NOTE_TEMPLATES,
   computeChecklistStats,
@@ -81,5 +82,18 @@ describe('noteBlocks (Notion-style workspace)', () => {
     expect(matchSlashCommands('/to')).toEqual(['todo']);
     expect(matchSlashCommands('/info')).toEqual(['callout']);
     expect(NOTE_TEMPLATES.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('provides 1-click course task templates with valid notes and durations', () => {
+    expect(COURSE_TASK_TEMPLATES.length).toBeGreaterThanOrEqual(5);
+    for (const tpl of COURSE_TASK_TEMPLATES) {
+      expect(tpl.defaultTitle.trim().length).toBeGreaterThan(0);
+      expect(tpl.estimatedMinutes).toBeGreaterThan(0);
+      const rendered = tpl.notes();
+      expect(rendered.length).toBeGreaterThan(0);
+      expect(rendered.length).toBeLessThanOrEqual(MAX_NOTE_LENGTH);
+      const parsed = parseNoteBlocks(rendered);
+      expect(parsed.some((b) => b.type === 'todo')).toBe(true);
+    }
   });
 });
