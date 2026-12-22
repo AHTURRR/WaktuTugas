@@ -9,6 +9,10 @@ import {
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { ListCardSkeleton } from '../../src/components/SkeletonLoader';
+import {
+  SmartImportModal,
+  SmartImportTaskPayload,
+} from '../../src/components/SmartImportModal';
 import { TasksBoardView } from '../../src/components/TasksBoardView';
 import { TasksTableView } from '../../src/components/TasksTableView';
 import { useToast } from '../../src/components/ToastProvider';
@@ -56,7 +60,10 @@ const GROUP_META: Record<GroupKey, { label: string; tone: StatusTone }> = {
 export default function TasksScreen() {
   const planner = usePlanner();
   const router = useRouter();
-  const params = useLocalSearchParams<{ kelas?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    kelas?: string | string[];
+    autoInput?: string | string[];
+  }>();
   const { colors } = useAppTheme();
   const { showToast } = useToast();
   const isDesktop = useIsDesktopWeb();
@@ -67,12 +74,79 @@ export default function TasksScreen() {
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [classSheetVisible, setClassSheetVisible] = useState(false);
+  const [smartImportVisible, setSmartImportVisible] = useState(false);
   const [classSheetMode, setClassSheetMode] =
     useState<ClassShareSheetMode>('import');
   const [initialImportCode, setInitialImportCode] = useState<string | null>(
     null,
   );
   const handledKelasParamRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const rawAuto = Array.isArray(params.autoInput)
+      ? params.autoInput[0]
+      : params.autoInput;
+    if (rawAuto === '1') {
+      setSmartImportVisible(true);
+    }
+  }, [params.autoInput]);
+
+  const handleSmartImportTasks = async (
+    items: SmartImportTaskPayload[],
+  ): Promise<number> => {
+    if (planner.isOfflineSnapshot || items.length === 0) return 0;
+    let importedCount = 0;
+    for (const item of items) {
+      const rev = planner.getLatestRevision();
+      let ok = await planner.saveTask({
+        title: item.title,
+        course: item.course,
+        deadline: item.deadline,
+        remaining: item.remaining,
+        focusMode: item.focusMode,
+        notes: item.notes,
+        referenceUrl: item.referenceUrl,
+        expectedRevision: rev,
+      });
+      if (!ok) {
+        const refreshedRev = planner.getLatestRevision();
+        if (refreshedRev !== rev) {
+          ok = await planner.saveTask({
+            title: item.title,
+            course: item.course,
+            deadline: item.deadline,
+            remaining: item.remaining,
+            focusMode: item.focusMode,
+            notes: item.notes,
+            referenceUrl: item.referenceUrl,
+            expectedRevision: refreshedRev,
+          });
+        }
+      }
+      if (ok) importedCount += 1;
+    }
+    if (importedCount > 0) {
+      let rescheduled = false;
+      if (!planner.hasStartedPlanned) {
+        const pOk = await planner.generatePreview();
+        if (pOk) {
+          rescheduled = await planner.confirmSchedule();
+        }
+      }
+      showToast({
+        message: rescheduled
+          ? `${importedCount} tugas otomatis masuk & jadwal diperbarui!`
+          : `${importedCount} tugas otomatis berhasil ditambahkan!`,
+        tone: 'success',
+      });
+    } else {
+      showToast({
+        message: 'Gagal menyimpan tugas otomatis. Coba lagi.',
+        tone: 'warning',
+      });
+    }
+    return importedCount;
+  };
 
   const openClassSheet = (mode: ClassShareSheetMode, code?: string | null) => {
     setClassSheetMode(mode);
@@ -335,7 +409,33 @@ export default function TasksScreen() {
               : `${allTasks.length - completedTotal} aktif · ${completedTotal} selesai · ${remainingMinutes} mnt`
           }
           trailing={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={() => setSmartImportVisible(true)}
+                disabled={locked}
+                accessibilityRole="button"
+                accessibilityLabel="Auto-Input tugas dari chat atau foto"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: colors.accent,
+                  opacity: locked ? 0.5 : 1,
+                }}
+              >
+                <DesignIcon name="camera" size={16} color={colors.onAccent} />
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: colors.onAccent, fontWeight: '800' },
+                  ]}
+                >
+                  Auto-Input
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={() =>
                   openClassSheet(
@@ -348,14 +448,14 @@ export default function TasksScreen() {
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
                   borderRadius: 12,
                   backgroundColor: colors.primarySoft,
                 }}
               >
-                <DesignIcon name="upload" size={18} color={colors.primary} />
+                <DesignIcon name="upload" size={16} color={colors.primary} />
                 <Text
                   style={[
                     uiTextStyles.bodySmall,
@@ -1048,6 +1148,12 @@ export default function TasksScreen() {
             });
           }
         }}
+      />
+      <SmartImportModal
+        visible={smartImportVisible}
+        now={planner.now}
+        onClose={() => setSmartImportVisible(false)}
+        onImport={handleSmartImportTasks}
       />
     </>
   );

@@ -28,6 +28,14 @@ interface SearchEntry {
 
 const QUICK_NAV_ITEMS: readonly SearchEntry[] = [
   {
+    id: 'nav-auto-input',
+    group: 'Aksi',
+    title: 'Auto-Input dari Chat / Foto',
+    subtitle: 'Ekstrak tugas otomatis dari chat WA atau foto dosen',
+    icon: 'camera',
+    route: '/(tabs)/tasks?autoInput=1' as Href,
+  },
+  {
     id: 'nav-new-task',
     group: 'Aksi',
     title: 'Tambah tugas baru',
