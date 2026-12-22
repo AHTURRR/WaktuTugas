@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -12,6 +12,7 @@ import { Href, Tabs, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../../src/components/BrandLogo';
 import { DesignIcon, DesignIconName } from '../../src/components/DesignIcon';
+import { QuickSearchModal } from '../../src/components/QuickSearchModal';
 import { useAppTheme } from '../../src/theme/ThemeContext';
 import { AppFonts, AppLayout } from '../../src/theme/tokens';
 
@@ -171,7 +172,11 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
   );
 }
 
-function DesktopWebSidebar() {
+function DesktopWebSidebar({
+  onOpenSearch,
+}: {
+  onOpenSearch: () => void;
+}) {
   const { colors, isDark, setPreference } = useAppTheme();
   const pathname = usePathname();
   const router = useRouter();
@@ -215,6 +220,62 @@ function DesktopWebSidebar() {
         <Text style={[styles.sidebarCtaText, { color: colors.onPrimary }]}>
           Tugas baru
         </Text>
+      </Pressable>
+
+      <Pressable
+        onPress={onOpenSearch}
+        accessibilityRole="button"
+        accessibilityLabel="Cari cepat"
+        style={({ pressed }) => [
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: pressed ? colors.surfaceMuted : colors.canvas,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            marginBottom: 14,
+          },
+          Platform.OS === 'web'
+            ? ({ cursor: 'pointer' } as ViewStyle)
+            : null,
+        ]}
+      >
+        <DesignIcon name="search" size={15} color={colors.inkMuted} />
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontFamily: AppFonts.sans,
+            fontSize: 12,
+            fontWeight: '600',
+            color: colors.inkSecondary,
+          }}
+        >
+          Cari cepat
+        </Text>
+        <View
+          style={{
+            backgroundColor: colors.surfaceMuted,
+            paddingHorizontal: 5,
+            paddingVertical: 2,
+            borderRadius: 5,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: AppFonts.mono,
+              fontSize: 9.5,
+              fontWeight: '700',
+              color: colors.inkMuted,
+            }}
+          >
+            Ctrl+K
+          </Text>
+        </View>
       </Pressable>
 
       <Text style={[styles.sidebarSectionLabel, { color: colors.inkMuted }]}>
@@ -396,11 +457,29 @@ export default function TabsLayout() {
   const { colors, isDark, setPreference } = useAppTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= AppLayout.desktopBreakpoint;
+  const isDesktop =
+    Platform.OS === 'web' && width >= AppLayout.desktopBreakpoint;
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <View style={[styles.shellRoot, { backgroundColor: colors.canvas }]}>
-      {isDesktop ? <DesktopWebSidebar /> : null}
+      {isDesktop ? (
+        <DesktopWebSidebar onOpenSearch={() => setSearchOpen(true)} />
+      ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Tabs
           tabBar={(props) =>
@@ -414,6 +493,23 @@ export default function TabsLayout() {
             headerTitle: () => <BrandHeaderTitle />,
             headerRight: () => (
               <View style={styles.headerActions}>
+                <Pressable
+                  onPress={() => setSearchOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cari cepat"
+                  style={[
+                    styles.headerIconBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderWidth: 0,
+                    },
+                    Platform.OS === 'web'
+                      ? ({ cursor: 'pointer' } as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <DesignIcon name="search" size={17} color={colors.ink} />
+                </Pressable>
                 <Pressable
                   onPress={() => setPreference(isDark ? 'light' : 'dark')}
                   accessibilityRole="button"
@@ -463,6 +559,10 @@ export default function TabsLayout() {
           <Tabs.Screen name="schedule" options={{ title: 'Jadwal' }} />
         </Tabs>
       </View>
+      <QuickSearchModal
+        visible={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
     </View>
   );
 }
