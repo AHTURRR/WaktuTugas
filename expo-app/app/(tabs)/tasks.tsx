@@ -313,12 +313,14 @@ export default function TasksScreen() {
           />
         }
         actions={
-          <AppButton
-            label="Tambah tugas"
-            icon="plus"
-            disabled={locked}
-            onPress={() => router.push('/task/new')}
-          />
+          isDesktop ? (
+            <AppButton
+              label="Tambah tugas"
+              icon="plus"
+              disabled={locked}
+              onPress={() => router.push('/task/new')}
+            />
+          ) : undefined
         }
       >
         <OfflineBanner />

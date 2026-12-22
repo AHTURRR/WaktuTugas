@@ -25,7 +25,7 @@ export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 export function useIsDesktopWeb() {
   const { width } = useWindowDimensions();
-  return width >= AppLayout.desktopBreakpoint;
+  return Platform.OS === 'web' && width >= AppLayout.desktopBreakpoint;
 }
 
 export function PageContent({
@@ -76,7 +76,7 @@ export function PageContent({
             {
               backgroundColor: colors.surface,
               borderTopColor: colors.border,
-              paddingBottom: Math.max(AppLayout.space12, insets.bottom),
+              paddingBottom: Math.max(12, insets.bottom + 8),
             },
           ]}
         >
