@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   AppButton,
+  EmptyState,
   PageContent,
   PageHeading,
   PaperCard,
@@ -22,11 +23,11 @@ import { safeGoBack } from '../../src/utils/navigation';
 function explanationFor(reason: UnallocatedReason): string {
   switch (reason) {
     case 'past_deadline':
-      return 'Tenggat sudah berlalu pada awal perencanaan. Tidak dibuat sesi melewati tenggat.';
+      return 'Tenggat sudah lewat.';
     case 'insufficient_capacity':
-      return 'Waktu bersih sebelum tenggat belum cukup untuk seluruh sisa pekerjaan. Tambahkan izin waktu atau tinjau tugas.';
+      return 'Waktu luang sebelum tenggat belum cukup.';
     case 'outside_horizon':
-      return 'Belum mendapat alokasi di jendela 14 tanggal. Tinjau lagi pada jendela berikutnya.';
+      return 'Di luar rentang 14 hari ke depan.';
   }
 }
 
@@ -34,32 +35,49 @@ export default function ReasonsScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { colors } = useAppTheme();
+  const allUnallocated = planner.preview?.unallocated ?? [];
+  const activeGroups = UNALLOCATED_REASONS.map((reason) => ({
+    reason,
+    items: allUnallocated.filter((u) => u.reason === reason),
+  })).filter((g) => g.items.length > 0);
 
   return (
     <PageContent
       actions={
         <AppButton
-          label="Kembali ke pratinjau"
+          label="Kembali"
           secondary
           onPress={() => safeGoBack(router, '/(tabs)/schedule')}
         />
       }
     >
-      <PageHeading
-        title="Mengapa masih kurang?"
-      />
+      <PageHeading title="Mengapa masih kurang?" />
 
-      {UNALLOCATED_REASONS.map((reason) => {
-        const items = (planner.preview?.unallocated ?? []).filter(
-          (u) => u.reason === reason,
-        );
-        return (
+      {activeGroups.length === 0 ? (
+        <EmptyState
+          title="Semua tugas terjadwal"
+          message="Tidak ada sisa tugas yang belum mendapat slot."
+        />
+      ) : (
+        activeGroups.map(({ reason, items }) => (
           <View key={reason} style={{ marginBottom: AppLayout.section }}>
-            <StatusBadge
-              label={UNALLOCATED_REASON_LABEL[reason]}
-              tone={reason === 'past_deadline' ? 'danger' : 'warning'}
-            />
-            <View style={{ height: AppLayout.space12 }} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: AppLayout.space8,
+              }}
+            >
+              <StatusBadge
+                label={`${UNALLOCATED_REASON_LABEL[reason]} (${items.length})`}
+                tone={reason === 'past_deadline' ? 'danger' : 'warning'}
+              />
+              <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
+                {explanationFor(reason)}
+              </Text>
+            </View>
             {items.map((item) => {
               const task = planner.taskById(item.taskId);
               return (
@@ -74,13 +92,20 @@ export default function ReasonsScreen() {
                       { color: colors.ink, fontWeight: '700' },
                     ]}
                   >
-                    {task?.title ?? item.taskId} · kurang {item.minutes} menit
+                    {task?.title ?? item.taskId} · kurang {item.minutes}m
                   </Text>
 
                   {reason === 'insufficient_capacity' && task ? (
-                    <View style={{ gap: 8, marginTop: AppLayout.space12 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                        marginTop: AppLayout.space8,
+                      }}
+                    >
                       <AppButton
-                        label="Cari saran waktu"
+                        label="Saran waktu"
                         icon="calendar"
                         compact
                         onPress={() =>
@@ -94,7 +119,7 @@ export default function ReasonsScreen() {
                         }
                       />
                       <AppButton
-                        label="Coba tambah waktu"
+                        label="Tambah waktu"
                         icon="plus"
                         secondary
                         compact
@@ -109,7 +134,7 @@ export default function ReasonsScreen() {
                         }
                       />
                       <AppButton
-                        label="Coba prioritaskan tugas ini"
+                        label="Prioritaskan"
                         icon="sliders"
                         secondary
                         compact
@@ -125,16 +150,9 @@ export default function ReasonsScreen() {
                 </PaperCard>
               );
             })}
-            <Text style={[uiTextStyles.bodySmall, { color: colors.inkSecondary }]}>
-              {explanationFor(reason)}
-            </Text>
           </View>
-        );
-      })}
-
-      <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
-        Aplikasi tidak otomatis menambah waktu atau mengubah tenggat Anda.
-      </Text>
+        ))
+      )}
     </PageContent>
   );
 }

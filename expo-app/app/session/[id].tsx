@@ -329,11 +329,7 @@ export default function SessionScreen() {
     }
     if (ok) {
       setRevision(planner.getLatestRevision());
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/(tabs)/home');
-      }
+      safeGoBack(router, '/(tabs)/schedule');
     }
   };
 

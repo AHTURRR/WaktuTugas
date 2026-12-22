@@ -38,56 +38,45 @@ export function WeeklySummaryCard() {
       ) : null}
 
       {summary.isEmpty ? (
-        <Text style={[uiTextStyles.bodyMedium, { color: colors.inkSecondary }]}>
-          Belum ada sesi minggu ini. Konfirmasi jadwal untuk mulai melihat
-          ringkasan.
+        <Text style={[uiTextStyles.bodySmall, { color: colors.inkSecondary }]}>
+          Belum ada sesi minggu ini.
         </Text>
       ) : (
         <>
-          <Text style={[uiTextStyles.headlineSmall, { color: colors.ink }]}>
-            {formatMinutesDuration(summary.scheduledMinutes)}
-          </Text>
-          <Text
-            style={[
-              uiTextStyles.bodySmall,
-              { color: colors.inkSecondary, marginBottom: AppLayout.space12 },
-            ]}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'baseline',
+              gap: 6,
+              marginBottom: AppLayout.space8,
+            }}
           >
-            durasi sesi terjadwal
-          </Text>
+            <Text style={[uiTextStyles.headlineSmall, { color: colors.ink }]}>
+              {formatMinutesDuration(summary.scheduledMinutes)}
+            </Text>
+            <Text style={[uiTextStyles.bodySmall, { color: colors.inkMuted }]}>
+              terjadwal
+            </Text>
+          </View>
 
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <StatCol label="Selesai" value={String(summary.completedCount)} />
             <StatCol label="Terlewat" value={String(summary.missedCount)} />
-            <StatCol
-              label="Belum dicatat"
-              value={String(summary.plannedCount)}
-            />
+            <StatCol label="Menunggu" value={String(summary.plannedCount)} />
           </View>
 
           {summary.cancelledCount > 0 ? (
             <Text
               style={[
                 uiTextStyles.bodySmall,
-                { color: colors.inkMuted, marginTop: AppLayout.space8 },
+                { color: colors.inkMuted, marginTop: 6 },
               ]}
             >
-              {summary.cancelledCount} sesi dibatalkan karena rencana diganti
-              (tidak dihitung sebagai terlewat atau durasi).
+              {summary.cancelledCount} sesi dibatalkan.
             </Text>
           ) : null}
         </>
       )}
-
-      <Text
-        style={[
-          uiTextStyles.bodySmall,
-          { color: colors.inkMuted, marginTop: AppLayout.space12 },
-        ]}
-      >
-        Sumber: sesi tersimpan yang berada di rentang ini (Senin–Minggu WIB).
-        Sesi yang melewati batas minggu hanya dihitung bagiannya di minggu ini.
-      </Text>
     </PaperCard>
   );
 }

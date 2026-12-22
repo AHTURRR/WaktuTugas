@@ -206,11 +206,7 @@ export default function TaskFormScreen() {
     }
     if (ok) {
       setRevision(planner.getLatestRevision());
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/(tabs)/tasks');
-      }
+      safeGoBack(router, '/(tabs)/tasks');
     }
   };
 
