@@ -67,14 +67,14 @@ export default function TryPrioritizeTaskScreen() {
       }
     >
       <PageHeading
-        title={`Coba prioritaskan\n${task.title}`}
-        subtitle="Bandingkan jadwal biasa dengan skenario prioritas sementara. Jadwal kuliah, blok waktu, dan tenggat setiap tugas tetap dipertahankan."
+        title={`Prioritaskan · ${task.title}`}
+        subtitle="Simulasi sementara tanpa mengubah jadwal."
       />
 
       {revisionChanged ? (
         <Notice
-          title="Data berubah selama simulasi"
-          message="Data tugas atau waktu berubah sejak halaman ini dibuka. Perbandingan di bawah telah dihitung ulang dari data terbaru."
+          title="Data diperbarui"
+          message="Perbandingan dihitung ulang dari data terbaru."
           tone="warning"
         />
       ) : null}
@@ -101,8 +101,7 @@ export default function TryPrioritizeTaskScreen() {
             >
               <View style={{ flex: 1 }}>
                 <SectionHeader
-                  title="Perbandingan tugas pilihan"
-                  subtitle="Menggunakan data, batas waktu 14 hari, dan waktu acuan yang sama."
+                  title="Perbandingan"
                 />
               </View>
               <StatusBadge

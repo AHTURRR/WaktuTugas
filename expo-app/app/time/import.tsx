@@ -186,8 +186,8 @@ export default function CalendarImportScreen() {
       }
     >
       <PageHeading
-        title="Impor kalender (.ics)"
-        subtitle="Impor satu arah acara kalender menjadi waktu terblokir WIB agar jadwal belajar tidak bertabrakan."
+        title="Impor .ics"
+        subtitle="Tambahkan jadwal tetap dari file kalender."
       />
 
       <PaperCard>

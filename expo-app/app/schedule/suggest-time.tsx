@@ -67,22 +67,21 @@ export default function SuggestTimeScreen() {
       }
     >
       <PageHeading
-        title={`Cari saran waktu\n${task.title}`}
-        subtitle="Pilih rentang jam belajar yang bersedia Anda pakai. Sistem mencari hingga 3 slot terbaik sebelum tenggat."
+        title={`Saran waktu · ${task.title}`}
+        subtitle="Maksimal 3 slot terbaik sebelum tenggat."
       />
 
       {revisionChanged ? (
         <Notice
-          title="Data jadwal diperbarui"
-          message="Data tugas atau rentang waktu berubah sejak halaman ini dibuka. Saran di bawah telah dihitung ulang terhadap data terbaru."
+          title="Data diperbarui"
+          message="Saran dihitung ulang dari data terbaru."
           tone="warning"
         />
       ) : null}
 
       <PaperCard>
         <SectionHeader
-          title="Rentang jam bersedia belajar"
-          subtitle="Berlaku untuk pencarian di seluruh tanggal sebelum tenggat."
+          title="Jam belajar (WIB)"
         />
         <TimePickerField
           label="Jam mulai (WIB)"

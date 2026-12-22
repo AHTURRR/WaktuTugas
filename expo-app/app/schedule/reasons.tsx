@@ -47,7 +47,6 @@ export default function ReasonsScreen() {
     >
       <PageHeading
         title="Mengapa masih kurang?"
-        subtitle="Kekurangan tidak selalu berarti tugas mustahil diselesaikan."
       />
 
       {UNALLOCATED_REASONS.map((reason) => {

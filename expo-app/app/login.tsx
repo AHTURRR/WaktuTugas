@@ -60,28 +60,28 @@ export default function LoginScreen() {
         eyebrow="WAKTUTUGAS · WIB"
         icon="calendar"
         title={
-          isDemo ? 'Coba ritme belajar Anda.' : 'Tugas tertata. Pikiran lega.'
+          isDemo ? 'Coba Mode Demo' : 'WaktuTugas'
         }
         description={
           isDemo
-            ? 'Jelajahi penjadwalan 14 hari dengan data contoh langsung tanpa akun.'
-            : 'Masuk satu ketukan dengan akun Google untuk menyusun jadwal belajar 14 hari.'
+            ? 'Uji jadwal 14 hari tanpa akun.'
+            : 'Masuk untuk menyusun jadwal belajar 14 hari.'
         }
         footer={
           isDesktop ? (
-            <View style={{ gap: 12, marginTop: 4 }}>
+            <View style={{ gap: 8, marginTop: 4 }}>
               {[
                 {
                   icon: 'calendar' as const,
-                  text: 'Mesin jadwal 14 hari deterministik zona waktu WIB',
+                  text: 'Jadwal otomatis 14 hari (WIB)',
                 },
                 {
                   icon: 'clock' as const,
-                  text: 'Timer Pomodoro & Fokus 50-10 tahan tutup aplikasi',
+                  text: 'Timer Pomodoro & suara ambient',
                 },
                 {
                   icon: 'messageCircle' as const,
-                  text: 'Pengingat WhatsApp & impor/ekspor kalender .ics',
+                  text: 'Bot WhatsApp & ekspor .ics',
                 },
               ].map((item) => (
                 <View

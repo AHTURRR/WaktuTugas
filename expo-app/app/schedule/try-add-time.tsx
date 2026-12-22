@@ -158,22 +158,21 @@ export default function TryAddTimeScreen() {
       }
     >
       <PageHeading
-        title={`Coba tambah waktu\n${task.title}`}
-        subtitle="Simulasikan dampak penambahan satu slot sebelum menyimpannya."
+        title={`Tambah waktu · ${task.title}`}
       />
 
       <ErrorNotice message={localError} />
 
       {saveDonePreviewFailed ? (
         <Notice
-          title="Slot tersimpan, pratinjau perlu dihitung ulang"
-          message="Buka tab Jadwal lalu tekan Hitung pratinjau untuk melihat rencana terbaru."
+          title="Slot tersimpan"
+          message="Buka tab Jadwal lalu ketuk Susun."
           tone="warning"
         />
       ) : null}
 
       <PaperCard>
-        <SectionHeader title="Kandidat slot tambahan" />
+        <SectionHeader title="Slot tambahan" />
         <DatePickerField
           label="Tanggal (WIB)"
           dateKey={dateKey}
