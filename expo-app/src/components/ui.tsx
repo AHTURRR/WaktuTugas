@@ -62,7 +62,7 @@ export function PageContent({
           {
             paddingBottom: actions
               ? AppLayout.space16
-              : (isDesktop ? 36 : 90) + insets.bottom,
+              : (isDesktop ? 36 : 108) + insets.bottom,
           },
           contentContainerStyle,
         ]}
