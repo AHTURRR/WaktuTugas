@@ -1,156 +1,163 @@
+<div align="center">
+
 # WaktuTugas
 
-Aplikasi Android berbasis Flutter + Supabase untuk membantu mahasiswa mengalokasikan sisa pengerjaan tugas ke rentang waktu yang benar-benar diizinkan sebelum tenggat, melihat pratinjau jadwal 14 hari (WIB), mengonfirmasi jadwal secara atomik, serta mencatat progres belajar.
+**Asisten jadwal tugas & fokus kuliah untuk mahasiswa — ubah tumpukan deadline jadi rencana harian yang realistis.**
 
-- **Pemilik Proyek:** Ahmad Turmudi (NIM 60324069)
-- **Mata Kuliah:** Pemrograman Berbasis Platform (INF2528) — UIN K.H. Abdurrahman Wahid Pekalongan
-- **Spesifikasi:** [PRD_WaktuTugas_Ahmad_Turmudi_60324069.md](PRD_WaktuTugas_Ahmad_Turmudi_60324069.md) (Versi 1.2)
+[![Live Web App](https://img.shields.io/badge/Live%20App-waktutugas.vercel.app-3B49FF?style=for-the-badge)](https://waktutugas.vercel.app)
+[![Expo](https://img.shields.io/badge/Expo-React%20Native-131229?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Edge%20Functions-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
----
+[Buka Aplikasi Web](https://waktutugas.vercel.app) · [Kebijakan Privasi](https://waktutugas.vercel.app/privacy) · [Ketentuan Layanan](https://waktutugas.vercel.app/terms) · [PRD Proyek](PRD_WaktuTugas_Ahmad_Turmudi_60324069.md)
 
-## 1. Lingkungan & Toolchain yang Tercatat
-
-* **Flutter:** `3.44.8` (channel `stable`)
-* **Dart:** `3.12.2` (dibundel bersama Flutter)
-* **Android SDK:** `36.0.0` (platform `android-36.1`, build-tools `36.0.0`, `minSdkVersion` mengikuti konfigurasi Flutter `24`)
-* **Java / JDK:** Android Studio JBR `25.0.3` (kompilasi Gradle ditargetkan ke Java `17`)
-* **Supabase CLI:** `3.0.0`
+</div>
 
 ---
 
-## 2. Mode Operasi: Demo Lokal vs Backend Supabase
+## Tentang Proyek
 
-Aplikasi membedakan secara eksplisit antara **Mode Demo Lokal** dan **Mode Backend Daring**:
+**WaktuTugas** membantu mahasiswa mengalokasikan sisa pengerjaan tugas ke rentang waktu luang yang benar-benar tersedia sebelum tenggat, melihat pratinjau jadwal 14 hari (WIB), mengonfirmasi jadwal secara atomik, serta menjaga ritme belajar harian lewat sesi fokus, pengingat otomatis, dan bot WhatsApp.
 
-1. **Mode Demo Lokal (Default tanpa `--dart-define`):**
-   * Aktif apabila `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` tidak diberikan saat menjalankan atau mem-build aplikasi.
-   * Menampilkan penanda eksplisit **`Demo lokal`** dengan dataset sintetis PRD Bagian 4.4 (`9 November 2026 pukul 18.00 WIB`, tugas `T01`, `T02`, `T03`).
-   * Seluruh perubahan hanya berada di memori selama aplikasi terbuka dan direset saat keluar atau aplikasi dimulai ulang.
-2. **Mode Backend Daring (Dengan `--dart-define`):**
-   * Aktif apabila `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` diberikan melalui `--dart-define`.
-   * Mengaktifkan Supabase Auth (masuk, daftar, konfirmasi email, keluar akun), penyimpanan sesi terenkripsi (`flutter_secure_storage` melalui `SecureLocalStorage`), pembacaan snapshot & mutasi RPC transaksional (`PlannerApi`), serta cache baca luring SQLite per `user_id` (`LocalCache`).
-   * **Keamanan Kredensial:** Hanya *publishable / anon key* yang boleh dikirim melalui `--dart-define`. Jangan pernah menaruh `service_role` key atau secret database di aplikasi, repositori, maupun log.
+| Informasi | Detail |
+| :--- | :--- |
+| **Pemilik Proyek** | Ahmad Turmudi (NIM `60324069`) |
+| **Mata Kuliah** | Pemrograman Berbasis Platform (`INF2528`) — UIN K.H. Abdurrahman Wahid Pekalongan |
+| **Aplikasi Web** | https://waktutugas.vercel.app |
+| **Platform** | Web (Vercel), Android & iOS (Expo / React Native) |
 
 ---
 
-## 3. Struktur Database & Migrasi Supabase
+## Fitur Utama
 
-Seluruh definisi database berada pada folder `supabase/migrations/`:
-
-1. [`supabase/migrations/001_schema.sql`](supabase/migrations/001_schema.sql):
-   * Lima tabel sesuai PRD Bagian 6: `planner_state`, `tasks`, `time_windows`, `activities`, dan `sessions`.
-   * Constraint integritas durasi positif, batas menit harian (`0..1439` dan `1..1440`), target eksklusif `weekday` vs `date`, kelipatan menit penuh pada sesi, kesesuaian field status sesi (`completed`/`missed`/`planned`/`cancelled`), foreign key gabungan `(task_id, user_id)` ke `tasks(id, user_id) ON DELETE CASCADE`, serta indeks per pengguna.
-2. [`supabase/migrations/002_policies.sql`](supabase/migrations/002_policies.sql):
-   * Mengaktifkan Row Level Security (`ENABLE ROW LEVEL SECURITY`) pada kelima tabel.
-   * Kebijakan `SELECT` khusus `authenticated` dengan filter `auth.uid() = user_id`.
-   * Mencabut seluruh izin tulis langsung (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER`) dari `PUBLIC`, `anon`, dan `authenticated` agar seluruh mutasi wajib melewati RPC ber-revisi.
-3. [`supabase/migrations/003_rpc.sql`](supabase/migrations/003_rpc.sql):
-   * Fungsi `SECURITY DEFINER` dengan `SET search_path = ''` dan kualifikasi skema eksplisit (`public.*`).
-   * `get_planner_snapshot()` serta 8 mutator atomik: `save_task`, `delete_task`, `save_time_window`, `delete_time_window`, `save_activity`, `delete_activity`, `record_progress`, dan `confirm_schedule`.
-   * Setiap mutator memverifikasi `auth.uid()`, mengunci baris `planner_state` pengguna (`FOR UPDATE`), memvalidasi `expected_revision` / `input_revision` (`STALE_REVISION` `P0002`), memvalidasi seluruh invariant bisnis di server, dan menaikkan `revision + 1` dalam satu transaksi.
-
-Detail kontrak RPC dan kode error didokumentasikan di [`docs/API.md`](docs/API.md).
+| Fitur | Deskripsi |
+| :--- | :--- |
+| **Penjadwal Otomatis 14 Hari (WIB)** | Menyusun sesi pengerjaan tugas ke dalam jam luang tanpa menabrak jadwal kuliah atau kegiatan rutin, lengkap dengan pratinjau dan konfirmasi atomik. |
+| **Quick-Start 30 Detik** | Onboarding cepat untuk pengguna baru dengan preset jam belajar & template tugas kuliah siap pakai. |
+| **Smart Subtask Breakdown** | Pecah tugas besar menjadi subtugas kecil yang terukur dengan progres otomatis. |
+| **Zero-Guilt Reschedule** | Tata ulang sesi belajar yang terlewat secara otomatis ke slot kosong berikutnya tanpa rasa bersalah. |
+| **Sesi Fokus Pomodoro + Ambient** | Timer fokus terintegrasi dengan pilihan suara ambient (hujan, kafe, brown noise, dll.) dan pencatatan progres langsung ke tugas. |
+| **Morning Brief 07:00 WIB & Pengingat** | Ringkasan agenda pagi dan pengingat tenggat otomatis melalui Email (Brevo) dan WhatsApp. |
+| **Impor & Bagikan Tugas Sekelas** | Bagikan daftar tugas mata kuliah ke teman sekelas lewat tautan atau kode impor sekali klik. |
+| **Bot WhatsApp Interaktif** | Kelola tugas langsung dari chat WhatsApp menggunakan perintah cepat (`/tugas`, `/jadwal`, `/tambah`, `/selesai`, dll.). |
+| **Sinkronisasi Cloud & Mode Offline** | Login Google OAuth / Email via Supabase Auth, transaksi aman berbasis RLS + RPC ber-revisi, ekspor kalender `.ics` / Google Calendar, serta dukungan Mode Gelap & Terang. |
 
 ---
 
-## 4. Cara Menjalankan
+## Tech Stack
 
-### 4.1 Pemeriksaan Kualitas Kode & Pengujian Lokal (Tanpa Docker / Perangkat)
-```powershell
-flutter pub get
-flutter analyze --no-pub
-dart format --output=none --set-exit-if-changed lib test integration_test
-flutter test --no-pub test/planner test/ui test/data
-```
+- **Frontend Utama (`expo-app/`)**: React Native `0.88`, Expo `58`, Expo Router, TypeScript, Vitest
+- **Backend & Database (`supabase/`)**: Supabase PostgreSQL, Row Level Security (RLS), Transactional RPC (`SECURITY DEFINER`), Supabase Auth (Google OAuth & Email), `pg_cron`
+- **Serverless & Automasi**: Supabase Edge Functions (`Deno`), Brevo Email API, OpenWA (WhatsApp Bot & Reminder)
+- **Hosting**: Vercel (Auto-deploy dari branch `main`)
 
-### 4.2 Menjalankan Backend Supabase Lokal & Pengujian Database (Membutuhkan Docker Desktop Aktif)
-Pastikan Docker Desktop sudah berjalan (`docker info`), lalu jalankan dari root repositori:
-```powershell
-$env:SUPABASE_TELEMETRY_DISABLED='1'
-supabase start
-supabase test db
-```
-Untuk menjalankan pengujian konkurensi dan isolasi dua klien Dart terhadap Supabase lokal (`test/backend/planner_rpc_test.dart`), siapkan dua akun uji kosong pada instance lokal lalu jalankan:
-```powershell
-$env:SUPABASE_URL='http://127.0.0.1:54321'
-$env:SUPABASE_PUBLISHABLE_KEY='<anon-key-lokal-dari-supabase-status>'
-$env:WAKTUTUGAS_TEST_A_EMAIL='test-a@example.com'
-$env:WAKTUTUGAS_TEST_A_PASSWORD='<password-uji-a>'
-$env:WAKTUTUGAS_TEST_B_EMAIL='test-b@example.com'
-$env:WAKTUTUGAS_TEST_B_PASSWORD='<password-uji-b>'
-flutter test --no-pub test/backend/planner_rpc_test.dart
-```
+---
 
-### 4.3 Menjalankan Aplikasi & Build Android
-Menjalankan dalam mode demo lokal:
-```powershell
-flutter run -d <id-perangkat>
-```
-Menjalankan atau mem-build APK release dengan backend Supabase:
+## Struktur Repositori
 
-APK release menggunakan ID aplikasi `com.ahmadturmudi.waktutugas`. Siapkan
-`android/key.properties` dengan `storeFile`, `storePassword`, `keyAlias`, dan
-`keyPassword`. Path relatif `storeFile` dihitung dari direktori `android/`.
-Simpan keystore dan kredensial secara privat, serta gunakan kunci yang sama untuk
-menandatangani pembaruan APK.
-
-```powershell
-flutter run -d <id-perangkat> `
-  --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co `
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=<supabase-publishable-key>
-
-flutter build apk --release `
-  --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co `
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=<supabase-publishable-key>
-```
-Menjalankan integration test pada perangkat/emulator Android:
-```powershell
-flutter test integration_test/storage_test.dart -d <id-perangkat-android>
-flutter test integration_test/app_flow_test.dart -d <id-perangkat-android>
+```text
+WaktuTugas/
+├── expo-app/                 # Aplikasi utama (Web, Android, iOS) — Expo Router + TypeScript
+│   ├── app/                  # Halaman & routing (tabs, auth, focus, task, time, schedule, privacy, terms)
+│   ├── src/                  # Domain planner, service Supabase, komponen UI, tema, audio ambient
+│   └── tests/                # Unit test Vitest (planner, data, audio, bugfix regression)
+├── supabase/
+│   ├── migrations/           # Skema SQL, RLS policies, RPC atomik, subtasks, email & morning brief cron (001–010)
+│   └── functions/            # Edge Functions: whatsapp-bot, whatsapp-settings, send-task-reminders, send-morning-brief
+├── docs/                     # Dokumentasi API, panduan WhatsApp, progres, dan hasil uji
+├── lib/, android/, test/     # Implementasi awal versi Flutter (arsip / referensi)
+└── PRD_WaktuTugas_Ahmad_Turmudi_60324069.md
 ```
 
 ---
 
-## 5. Status Pengujian & Pekerjaan yang Masih Tertunda
+## Menjalankan Secara Lokal
 
-Catatan lengkap progres dan matriks penerimaan (`AC01–AC18`) tersedia di:
-* [`docs/PROGRESS.md`](docs/PROGRESS.md)
-* [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md)
+### 1. Prasyarat
+- Node.js `>= 20` dan `npm`
+- Akun/proyek [Supabase](https://supabase.com) (atau jalankan mode demo lokal tanpa konfigurasi backend)
+- Aplikasi **Expo Go** di HP untuk pratinjau mobile
 
-## 6. Pemeriksaan rilis dalam satu perintah
+### 2. Konfigurasi Environment
+Buat file `expo-app/.env` dengan kredensial publishable Supabase Anda:
 
-Dari root repositori, jalankan di PowerShell Windows.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\release.ps1
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<supabase-publishable-key>
 ```
 
-Perintah menjalankan analisis, pemeriksaan format, dan tes Flutter. Jika Docker
-aktif, skrip menyalakan Supabase lokal dan membuat dua akun uji baru untuk uji
-RPC di database lokal. Gunakan `-Device <id>` dari `flutter devices` untuk
-menjalankan tes Android dan memasang APK yang tanda tangannya telah diperiksa.
-Build debug memakai paket `.debug`. Skrip menonaktifkan penghapusan otomatis
-oleh Flutter setelah pengujian.
-Siapkan `android/key.properties` dan keystore seperti pada bagian 4.3.
+> **Keamanan:** Hanya gunakan *publishable / anon key* pada sisi klien. Jangan pernah menyimpan `service_role` key atau API secret di dalam repositori.
 
-Untuk kandidat daring, siapkan akses Supabase CLI lalu isi URL proyek dan
-publishable key dalam satu perintah.
+### 3. Instalasi & Jalankan Aplikasi
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Device '<id-perangkat>' -SupabaseUrl 'https://<project-ref>.supabase.co' -PublishableKey 'sb_publishable_...'
+cd expo-app
+npm install
+
+# Jalankan versi Web
+npm run web
+
+# Jalankan untuk mobile (Expo Go)
+npm run start
 ```
 
-Skrip juga membaca `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari sesi
-PowerShell. Tambahkan `-ApplyMigrations` untuk menerapkan migrasi ke proyek
-tujuan setelah pratinjau dan pemeriksaan lulus. Tanpa konfigurasi Supabase,
-skrip membangun APK demo.
+### 4. Pemeriksaan Kualitas & Pengujian
 
-APK dan `hasil.md` tersimpan per eksekusi di `build/release/`. Kode keluar
-`1` menandakan pemeriksaan otomatis gagal atau masih tertunda. Lanjutkan dengan
-uji alur Supabase pada APK final sebelum membuat tag atau membagikannya.
+```powershell
+cd expo-app
 
-## Pengingat WhatsApp
+# TypeScript check
+npm run typecheck
 
-Untuk menyiapkan nomor pengirim OpenWA, secrets Supabase, migrasi 004, Cron, dan tes mock, ikuti [panduan pengingat WhatsApp](docs/WHATSAPP_REMINDERS.md).
-#   W a k t u T u g a s A p p  
- 
+# Unit tests (Vitest)
+npm test
+```
+
+---
+
+## Backend Supabase & Edge Functions
+
+### Migrasi Database (`supabase/migrations/`)
+1. `001_schema.sql` — Tabel inti (`planner_state`, `tasks`, `time_windows`, `activities`, `sessions`) dan constraint integritas
+2. `002_policies.sql` — Row Level Security (RLS) ketat per pengguna
+3. `003_rpc.sql` — Snapshot & mutator RPC atomik ber-revisi (`expected_revision`)
+4. `004_whatsapp_reminders.sql` — Pengaturan dan log pengingat WhatsApp
+5. `005_subtasks.sql` — Dukungan subtugas dan progres otomatis
+6. `006_human_centered_update.sql` — Pembaruan skema untuk fitur ramah mahasiswa
+7. `007_email_reminders.sql` & `008_reminder_cron.sql` — Pengingat email otomatis & jadwal `pg_cron`
+8. `009_allow_early_session_close.sql` — Penyelesaian sesi belajar lebih awal
+9. `010_morning_brief.sql` — Jadwal `pg_cron` Morning Brief 07:00 WIB
+
+### Edge Functions (`supabase/functions/`)
+- `whatsapp-bot` — Webhook penerima pesan WhatsApp & parser perintah
+- `whatsapp-settings` — Pengelolaan nomor WhatsApp dan preferensi pengingat pengguna
+- `send-task-reminders` — Pengiriman pengingat tugas via Email & WhatsApp
+- `send-morning-brief` — Pengiriman ringkasan agenda pagi harian (07:00 WIB)
+
+### Perintah Bot WhatsApp
+Kirim perintah berikut ke nomor bot WaktuTugas setelah nomor WhatsApp terhubung di menu **Akun**:
+
+| Perintah | Fungsi |
+| :--- | :--- |
+| `/menu` | Menampilkan daftar semua perintah |
+| `/tugas` | Melihat daftar tugas aktif |
+| `/besok` | Melihat tugas dengan tenggat besok |
+| `/terlewat` | Melihat tugas atau sesi yang terlewat |
+| `/semua` | Melihat seluruh tugas beserta statusnya |
+| `/cari <kata>` | Mencari tugas berdasarkan judul/mata kuliah |
+| `/jadwal` | Menampilkan jadwal sesi fokus hari ini |
+| `/ringkasan` | Ringkasan beban tugas dan progres |
+| `/tambah <judul> \| <durasi> \| <tenggat>` | Menambahkan tugas baru langsung dari chat |
+| `/selesai <nomor/id>` | Menandai tugas sebagai selesai |
+
+Panduan lengkap konfigurasi OpenWA & webhook tersedia di [`docs/WHATSAPP_REMINDERS.md`](docs/WHATSAPP_REMINDERS.md).
+
+---
+
+## Dokumentasi Tambahan
+
+- [PRD WaktuTugas](PRD_WaktuTugas_Ahmad_Turmudi_60324069.md)
+- [Kontrak API & RPC](docs/API.md)
+- [Panduan Pengingat & Bot WhatsApp](docs/WHATSAPP_REMINDERS.md)
+- [Catatan Progres](docs/PROGRESS.md)
+- [Hasil Pengujian](docs/TEST_RESULTS.md)
