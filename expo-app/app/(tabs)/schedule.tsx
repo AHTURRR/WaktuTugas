@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { ScheduleVisualizerCard } from '../../src/components/ScheduleVisualizerCard';
 import { useToast } from '../../src/components/ToastProvider';
@@ -771,6 +771,15 @@ export default function ScheduleScreen() {
                   <SectionHeader
                     title="Sesi terjadwal"
                     subtitle={`${sessions.length} total sesi · revisi ${planner.snapshot.revision}`}
+                    trailing={
+                      <AppButton
+                        label="Galeri"
+                        icon="image"
+                        secondary
+                        compact
+                        onPress={() => router.push('/gallery' as Href)}
+                      />
+                    }
                   />
 
                   {sessions.length === 0 ? (
@@ -963,11 +972,21 @@ export default function ScheduleScreen() {
               <View
                 style={{
                   flexDirection: 'row',
+                  flexWrap: 'wrap',
                   gap: 8,
                   marginBottom: AppLayout.space12,
                 }}
               >
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 110 }}>
+                  <AppButton
+                    label="Galeri foto"
+                    icon="image"
+                    secondary
+                    compact
+                    onPress={() => router.push('/gallery' as Href)}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 110 }}>
                   <AppButton
                     label="Ekspor .ics"
                     icon="download"
@@ -976,7 +995,7 @@ export default function ScheduleScreen() {
                     onPress={() => void handleExportIcs()}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 110 }}>
                   <AppButton
                     label="Wawasan"
                     icon="barChart"

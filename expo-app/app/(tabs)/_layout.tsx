@@ -8,7 +8,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Tabs, usePathname, useRouter } from 'expo-router';
+import { Href, Tabs, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../../src/components/BrandLogo';
 import { DesignIcon, DesignIconName } from '../../src/components/DesignIcon';
@@ -281,6 +281,11 @@ function DesktopWebSidebar() {
       <View style={{ gap: 4 }}>
         {[
           {
+            label: 'Galeri dokumentasi',
+            icon: 'image' as DesignIconName,
+            route: '/gallery' as Href,
+          },
+          {
             label: 'Wawasan belajar',
             icon: 'barChart' as DesignIconName,
             route: '/insights' as const,
@@ -297,7 +302,7 @@ function DesktopWebSidebar() {
           },
         ].map((link) => (
           <Pressable
-            key={link.route}
+            key={link.label}
             onPress={() => router.push(link.route)}
             accessibilityRole="button"
             accessibilityLabel={link.label}

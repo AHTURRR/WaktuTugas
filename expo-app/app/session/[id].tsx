@@ -10,6 +10,7 @@ import {
   isWebAudioSupported,
 } from '../../src/audio/ambientSoundEngine';
 import { DesignIcon } from '../../src/components/DesignIcon';
+import { SessionPhotoSection } from '../../src/components/SessionPhotoSection';
 import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
@@ -1094,6 +1095,15 @@ export default function SessionScreen() {
                 </Text>
               </PaperCard>
             ) : null}
+
+            <SessionPhotoSection
+              sessionId={session.id}
+              taskId={task?.id ?? session.taskId}
+              taskTitle={task?.title ?? session.taskId}
+              sessionStartsAt={session.startsAt}
+              isDemoMode={planner.isDemoMode}
+              disabled={offline}
+            />
 
             {session.closedAt ? (
               <PaperCard>

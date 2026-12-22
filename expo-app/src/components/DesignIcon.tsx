@@ -39,7 +39,9 @@ export type DesignIconName =
   | 'sun'
   | 'x'
   | 'sliders'
-  | 'messageCircle';
+  | 'messageCircle'
+  | 'camera'
+  | 'image';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -80,6 +82,8 @@ const ION_OUTLINE_MAP: Record<DesignIconName, IoniconName> = {
   x: 'close',
   sliders: 'options-outline',
   messageCircle: 'chatbubble-ellipses-outline',
+  camera: 'camera-outline',
+  image: 'images-outline',
 };
 
 const ION_FILLED_MAP: Partial<Record<DesignIconName, IoniconName>> = {
@@ -93,6 +97,8 @@ const ION_FILLED_MAP: Partial<Record<DesignIconName, IoniconName>> = {
   moon: 'moon',
   sun: 'sunny',
   messageCircle: 'chatbubble-ellipses',
+  camera: 'camera',
+  image: 'images',
 };
 
 export function DesignIcon({
