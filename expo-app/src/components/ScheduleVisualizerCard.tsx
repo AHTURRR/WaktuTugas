@@ -1072,26 +1072,17 @@ export function ScheduleVisualizerCard({
           ]}
         >
           <View style={styles.dayDocHeader}>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[
-                  uiTextStyles.bodySmall,
-                  { color: colors.ink, fontWeight: '700' },
-                ]}
-              >
-                Dokumentasi {fullShortDayLabel(selectedDay.dateUtc)}
-              </Text>
-              <Text
-                style={[
-                  uiTextStyles.bodySmall,
-                  { color: colors.inkSecondary, fontSize: 11 },
-                ]}
-              >
-                {(photosByDateKey.get(selectedDay.dateKey)?.length ?? 0) > 0
-                  ? `${photosByDateKey.get(selectedDay.dateKey)?.length} foto tertempel pada tanggal ini`
-                  : 'Belum ada foto tertempel di tanggal ini.'}
-              </Text>
-            </View>
+            <Text
+              style={[
+                uiTextStyles.bodySmall,
+                { color: colors.ink, fontWeight: '700', flex: 1 },
+              ]}
+            >
+              Foto · {fullShortDayLabel(selectedDay.dateUtc)}
+              {(photosByDateKey.get(selectedDay.dateKey)?.length ?? 0) > 0
+                ? ` (${photosByDateKey.get(selectedDay.dateKey)?.length})`
+                : ''}
+            </Text>
             {onAddPhotoForDate ? (
               <Pressable
                 onPress={() => onAddPhotoForDate(selectedDay.dateUtc)}
@@ -1108,11 +1099,11 @@ export function ScheduleVisualizerCard({
                     : null,
                 ]}
               >
-                <DesignIcon name="camera" size={14} color={colors.onAccent} />
+                <DesignIcon name="camera" size={13} color={colors.onAccent} />
                 <Text
                   style={[styles.dayDocAddText, { color: colors.onAccent }]}
                 >
-                  Tambah foto
+                  Foto
                 </Text>
               </Pressable>
             ) : null}

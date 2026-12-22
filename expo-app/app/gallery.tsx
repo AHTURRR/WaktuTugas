@@ -206,43 +206,19 @@ export default function GalleryScreen() {
           />
         }
       >
-        {/* Hero Cobalt Header */}
+        {/* Compact Cobalt Header Bar */}
         <View
           style={[
             styles.heroCard,
             { backgroundColor: colors.primary },
           ]}
         >
-          <View style={styles.heroTopRow}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.heroBadge}>
-                <DesignIcon name="image" size={13} color={colors.accent} />
-                <Text style={styles.heroBadgeText}>GALERI JADWAL</Text>
-              </View>
-              <Text style={styles.heroTitle}>Dokumentasi Belajar</Text>
-              <Text style={styles.heroSub}>
-                Semua foto catatan, progres, dan bukti pengerjaan dari tiap sesi
-                jadwal tersimpan rapi di sini.
-              </Text>
-            </View>
-          </View>
-
           <View style={styles.heroFooterRow}>
-            <View style={styles.statPillRow}>
-              <View style={styles.statPill}>
-                <Text style={styles.statPillVal}>{stats.totalPhotos}</Text>
-                <Text style={styles.statPillLabel}>Foto</Text>
-              </View>
-              <View style={styles.statPill}>
-                <Text style={styles.statPillVal}>
-                  {stats.documentedSessions}
-                </Text>
-                <Text style={styles.statPillLabel}>Sesi</Text>
-              </View>
-              <View style={styles.statPill}>
-                <Text style={styles.statPillVal}>{stats.documentedTasks}</Text>
-                <Text style={styles.statPillLabel}>Tugas</Text>
-              </View>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <Text style={styles.heroTitle}>Galeri Jadwal</Text>
+              <Text style={styles.heroSub}>
+                {stats.totalPhotos} foto · {stats.documentedSessions} sesi · {stats.documentedTasks} tugas
+              </Text>
             </View>
 
             <Pressable
@@ -262,9 +238,9 @@ export default function GalleryScreen() {
                   : null,
               ]}
             >
-              <DesignIcon name="camera" size={16} color={colors.onAccent} />
+              <DesignIcon name="camera" size={15} color={colors.onAccent} />
               <Text style={[styles.heroCtaText, { color: colors.onAccent }]}>
-                Tambah foto
+                Foto
               </Text>
             </Pressable>
           </View>
@@ -612,10 +588,10 @@ export default function GalleryScreen() {
 
 const styles = StyleSheet.create({
   heroCard: {
-    borderRadius: 24,
-    padding: 18,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     marginBottom: AppLayout.space12,
-    gap: 14,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -642,17 +618,17 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontFamily: AppFonts.sans,
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   heroSub: {
-    fontFamily: AppFonts.sans,
-    fontSize: 13,
-    lineHeight: 18,
-    color: 'rgba(255,255,255,0.86)',
-    marginTop: 4,
+    fontFamily: AppFonts.mono,
+    fontSize: 11,
+    lineHeight: 16,
+    color: 'rgba(255,255,255,0.84)',
+    marginTop: 2,
   },
   heroFooterRow: {
     flexDirection: 'row',

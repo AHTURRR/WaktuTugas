@@ -138,21 +138,9 @@ export function SessionPhotoSection({
     <>
       <PaperCard>
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={[uiTextStyles.titleMedium, { color: colors.ink }]}>
-              Dokumentasi sesi
-            </Text>
-            <Text
-              style={[
-                uiTextStyles.bodySmall,
-                { color: colors.inkSecondary, marginTop: 2 },
-              ]}
-            >
-              {photos.length > 0
-                ? `${photos.length} foto tersimpan untuk jadwal ini`
-                : 'Simpan foto catatan, hasil kerja, atau bukti belajar.'}
-            </Text>
-          </View>
+          <Text style={[uiTextStyles.titleMedium, { color: colors.ink, flex: 1 }]}>
+            Dokumentasi{photos.length > 0 ? ` (${photos.length})` : ''}
+          </Text>
           <Pressable
             onPress={() => router.push('/gallery' as Href)}
             accessibilityRole="button"
@@ -182,7 +170,7 @@ export function SessionPhotoSection({
             onChangeText={setCaption}
             maxLength={MAX_CAPTION_LENGTH}
             editable={!uploading && !disabled}
-            placeholder="Catatan foto (opsional, mis. catatan papan tulis)"
+            placeholder="Catatan foto (opsional)"
             placeholderTextColor={colors.inkMuted}
             style={[
               styles.captionInput,
@@ -193,41 +181,21 @@ export function SessionPhotoSection({
               },
             ]}
           />
-          <View style={{ minWidth: 126 }}>
-            <AppButton
-              label={uploading ? 'Mengunggah…' : 'Tambah foto'}
-              icon="camera"
-              compact
-              loading={uploading}
-              disabled={uploading || disabled}
-              onPress={() => void handleAddPhoto()}
-            />
-          </View>
+          <AppButton
+            label={uploading ? '…' : 'Foto'}
+            icon="camera"
+            compact
+            loading={uploading}
+            disabled={uploading || disabled}
+            onPress={() => void handleAddPhoto()}
+          />
         </View>
 
         {loading ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="small" color={colors.primary} />
           </View>
-        ) : photos.length === 0 ? (
-          <View
-            style={[
-              styles.emptyBox,
-              { backgroundColor: colors.surfaceMuted },
-            ]}
-          >
-            <DesignIcon name="camera" size={22} color={colors.inkMuted} />
-            <Text
-              style={[
-                uiTextStyles.bodySmall,
-                { color: colors.inkSecondary, textAlign: 'center' },
-              ]}
-            >
-              Belum ada foto dokumentasi di sesi ini. Semua foto yang diunggah
-              otomatis masuk ke Galeri Dokumentasi.
-            </Text>
-          </View>
-        ) : (
+        ) : photos.length === 0 ? null : (
           <View style={styles.thumbGrid}>
             {photos.map((photo) => (
               <Pressable

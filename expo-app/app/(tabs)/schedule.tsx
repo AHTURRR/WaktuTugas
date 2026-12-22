@@ -519,211 +519,146 @@ export default function ScheduleScreen() {
     <>
       <PageContent wide>
         <OfflineBanner />
-        {isDesktop ? (
-          <PageHeading
-            title="Jadwal 14 hari"
-            subtitle={`${sessions.length} sesi tercatat · semua jam dalam WIB`}
-          />
-        ) : null}
 
         <ResponsiveColumns
           primary={
             <>
-              {isDesktop ? (
-              <FocusPanel
-                eyebrow="AGENDA FOKUS"
-                icon="calendar"
-                title="Rencana Anda."
-                description="Rencana yang realistis dimulai dari waktu yang benar-benar tersedia."
-                footer={
-                  <View style={{ gap: AppLayout.space12 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                      }}
-                    >
-                      <StatusBadge
-                        label={
-                          sessions.length === 0
-                            ? 'Belum ada jadwal'
-                            : planner.needsReschedule
-                              ? 'Perlu ditinjau'
-                              : 'Terkonfirmasi'
-                        }
-                        tone={
-                          sessions.length === 0 || planner.needsReschedule
-                            ? 'warning'
-                            : 'success'
-                        }
-                        icon={
-                          sessions.length === 0
-                            ? 'clock'
-                            : planner.needsReschedule
-                              ? 'alertCircle'
-                              : 'checkCircle'
-                        }
-                      />
-                      <Text
-                        style={[
-                          uiTextStyles.bodySmall,
-                          { color: colors.onPanel, fontWeight: '600', opacity: 0.8 },
-                        ]}
-                      >
-                        Semua jam WIB
-                      </Text>
-                    </View>
-
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                        alignSelf: isDesktop ? 'flex-start' : undefined,
-                      }}
-                    >
-                      <AppButton
-                        label={planner.isPending ? 'Menghitung…' : 'Hitung pratinjau'}
-                        icon="refresh"
-                        highlighted
-                        disabled={locked || planner.hasStartedPlanned}
-                        onPress={async () => {
-                          const ok = await planner.generatePreview();
-                          if (ok) {
-                            router.push('/schedule/preview');
-                          }
-                        }}
-                      />
-                      <AppButton
-                        label={
-                          uploadingPhotoTarget
-                            ? 'Mengunggah…'
-                            : 'Tambah foto'
-                        }
-                        icon="camera"
-                        secondary
-                        loading={Boolean(uploadingPhotoTarget)}
-                        disabled={Boolean(uploadingPhotoTarget) || planner.isOfflineSnapshot}
-                        onPress={() => handleAddPhotoForDate(planner.now)}
-                      />
-                      <AppButton
-                        label={
-                          sessionPhotos.length > 0
-                            ? `Galeri (${sessionPhotos.length})`
-                            : 'Galeri'
-                        }
-                        icon="image"
-                        secondary
-                        onPress={() => router.push('/gallery' as Href)}
-                      />
-                    </View>
-                  </View>
-                }
-              />
-              ) : (
-                /* Compact 1-Row Mobile Cobalt Command Strip */
-                <View
-                  style={{
-                    backgroundColor: colors.primary,
-                    borderRadius: 20,
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    marginBottom: AppLayout.space12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                  }}
-                >
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        fontWeight: '800',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      Jadwal · {sessions.length} sesi
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        uiTextStyles.bodySmall,
-                        { color: 'rgba(255,255,255,0.82)', marginTop: 1 },
-                      ]}
-                    >
-                      {sessions.length === 0
-                        ? 'Belum ada jadwal · WIB'
-                        : planner.needsReschedule
-                          ? 'Perlu disusun ulang · WIB'
-                          : 'Terkonfirmasi · WIB'}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Pressable
-                      onPress={() => handleAddPhotoForDate(planner.now)}
-                      disabled={
-                        Boolean(uploadingPhotoTarget) ||
-                        planner.isOfflineSnapshot
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel="Tambah foto dokumentasi"
-                      style={({ pressed }) => [
-                        {
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: 'rgba(19, 18, 41, 0.28)',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          opacity:
-                            Boolean(uploadingPhotoTarget) ||
-                            planner.isOfflineSnapshot
-                              ? 0.5
-                              : 1,
-                          transform: [{ scale: pressed ? 0.93 : 1 }],
-                        },
-                      ]}
-                    >
-                      <DesignIcon name="camera" size={17} color="#FFFFFF" />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => router.push('/gallery' as Href)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Buka galeri dokumentasi"
-                      style={({ pressed }) => [
-                        {
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: 'rgba(19, 18, 41, 0.28)',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          transform: [{ scale: pressed ? 0.93 : 1 }],
-                        },
-                      ]}
-                    >
-                      <DesignIcon name="image" size={17} color="#FFFFFF" />
-                    </Pressable>
-                    <AppButton
-                      label={planner.isPending ? '…' : 'Susun'}
-                      icon="refresh"
-                      highlighted
-                      compact
-                      disabled={locked || planner.hasStartedPlanned}
-                      onPress={async () => {
-                        const ok = await planner.generatePreview();
-                        if (ok) {
-                          router.push('/schedule/preview');
-                        }
-                      }}
-                    />
-                  </View>
+              {/* Unified Compact Command Bar (Desktop & Mobile) */}
+              <View
+                style={{
+                  backgroundColor: colors.primary,
+                  borderRadius: 18,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  marginBottom: AppLayout.space12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      fontSize: isDesktop ? 17 : 15,
+                      fontWeight: '800',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    Jadwal · {sessions.length} sesi
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: 'rgba(255,255,255,0.82)', fontSize: 11 },
+                    ]}
+                  >
+                    {sessions.length === 0
+                      ? 'Belum disusun · WIB'
+                      : planner.needsReschedule
+                        ? 'Perlu disusun ulang · WIB'
+                        : `${sessionPhotos.length} foto · WIB`}
+                  </Text>
                 </View>
-              )}
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Pressable
+                    onPress={() => handleAddPhotoForDate(planner.now)}
+                    disabled={
+                      Boolean(uploadingPhotoTarget) ||
+                      planner.isOfflineSnapshot
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel="Tambah foto dokumentasi"
+                    style={({ pressed }) => [
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        height: 36,
+                        paddingHorizontal: isDesktop ? 12 : 0,
+                        width: isDesktop ? undefined : 36,
+                        borderRadius: 18,
+                        backgroundColor: 'rgba(19, 18, 41, 0.28)',
+                        justifyContent: 'center',
+                        opacity:
+                          Boolean(uploadingPhotoTarget) ||
+                          planner.isOfflineSnapshot
+                            ? 0.5
+                            : 1,
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      },
+                      Platform.OS === 'web'
+                        ? ({ cursor: 'pointer' } as ViewStyle)
+                        : null,
+                    ]}
+                  >
+                    <DesignIcon name="camera" size={16} color="#FFFFFF" />
+                    {isDesktop ? (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {uploadingPhotoTarget ? '…' : 'Foto'}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                  <Pressable
+                    onPress={() => router.push('/gallery' as Href)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Buka galeri dokumentasi"
+                    style={({ pressed }) => [
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        height: 36,
+                        paddingHorizontal: isDesktop ? 12 : 0,
+                        width: isDesktop ? undefined : 36,
+                        borderRadius: 18,
+                        backgroundColor: 'rgba(19, 18, 41, 0.28)',
+                        justifyContent: 'center',
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      },
+                      Platform.OS === 'web'
+                        ? ({ cursor: 'pointer' } as ViewStyle)
+                        : null,
+                    ]}
+                  >
+                    <DesignIcon name="image" size={16} color="#FFFFFF" />
+                    {isDesktop ? (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {sessionPhotos.length > 0
+                          ? `Galeri (${sessionPhotos.length})`
+                          : 'Galeri'}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                  <AppButton
+                    label={planner.isPending ? '…' : 'Susun'}
+                    icon="refresh"
+                    highlighted
+                    compact
+                    disabled={locked || planner.hasStartedPlanned}
+                    onPress={async () => {
+                      const ok = await planner.generatePreview();
+                      if (ok) {
+                        router.push('/schedule/preview');
+                      }
+                    }}
+                  />
+                </View>
+              </View>
 
               {missing === '1' ? (
                 <ErrorNotice message="Hitung pratinjau terlebih dahulu." />
@@ -981,42 +916,16 @@ export default function ScheduleScreen() {
                 <>
                   <SectionHeader
                     title="Sesi terjadwal"
-                    subtitle={`${sessions.length} total sesi · ${sessionPhotos.length} foto dokumentasi`}
-                    trailing={
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
-                        <AppButton
-                          label="Tambah foto"
-                          icon="camera"
-                          compact
-                          loading={Boolean(uploadingPhotoTarget)}
-                          disabled={
-                            Boolean(uploadingPhotoTarget) ||
-                            planner.isOfflineSnapshot
-                          }
-                          onPress={() => handleAddPhotoForDate(planner.now)}
-                        />
-                        <AppButton
-                          label={
-                            sessionPhotos.length > 0
-                              ? `Galeri (${sessionPhotos.length})`
-                              : 'Galeri'
-                          }
-                          icon="image"
-                          secondary
-                          compact
-                          onPress={() => router.push('/gallery' as Href)}
-                        />
-                      </View>
-                    }
+                    subtitle={`${sessions.length} sesi`}
                   />
 
                   {sessions.length === 0 ? (
                     <EmptyState
-                      title="Belum ada jadwal terkonfirmasi"
-                      message="Tekan Hitung pratinjau untuk melihat usulan sesi belajar selama 14 hari ke depan."
+                      title="Belum ada jadwal"
+                      message="Ketuk Susun untuk membuat jadwal 14 hari."
                     />
                   ) : (
-                    <PaperCard style={{ paddingVertical: 10, paddingHorizontal: 10 }}>
+                    <PaperCard style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
                       {sessions.map((s, idx) => {
                         const curDate = dateLabel(s.startsAt);
                         const prevDate =
@@ -1039,48 +948,84 @@ export default function ScheduleScreen() {
                                     letterSpacing: 0.4,
                                     textTransform: 'uppercase',
                                     paddingHorizontal: 8,
-                                    marginTop: idx === 0 ? 4 : 16,
-                                    marginBottom: 6,
+                                    marginTop: idx === 0 ? 4 : 12,
+                                    marginBottom: 4,
+                                    fontSize: 11,
                                   },
                                 ]}
                               >
                                 {curDate}
                               </Text>
                             ) : null}
-                            <SessionListRow
-                              startClock={clockLabel(s.startsAt)}
-                              durationLabel={`${dur} mnt`}
-                              title={task?.title ?? s.taskId}
-                              subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${s.remainingAfter !== null ? ` · sisa ${s.remainingAfter} mnt` : ''}`}
-                              statusText={
-                                isInvalid
-                                  ? 'Perlu diperbarui'
-                                  : statusLabel(s.status)
-                              }
-                              statusTone={
-                                isInvalid
-                                  ? 'warning'
-                                  : s.status === 'completed'
-                                    ? 'success'
-                                    : s.status === 'missed'
-                                      ? 'danger'
-                                      : s.status === 'cancelled'
-                                        ? 'neutral'
-                                        : 'info'
-                              }
-                              onPress={() => router.push(`/session/${s.id}`)}
-                            />
-                            {/* Inline Documentation Strip per Schedule Session */}
                             <View
                               style={{
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 8,
-                                paddingHorizontal: 10,
-                                paddingBottom: 10,
+                                gap: 6,
                               }}
                             >
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <SessionListRow
+                                  startClock={clockLabel(s.startsAt)}
+                                  durationLabel={`${dur} mnt`}
+                                  title={task?.title ?? s.taskId}
+                                  subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${s.remainingAfter !== null ? ` · sisa ${s.remainingAfter}m` : ''}`}
+                                  statusText={
+                                    isInvalid
+                                      ? 'Perlu update'
+                                      : statusLabel(s.status)
+                                  }
+                                  statusTone={
+                                    isInvalid
+                                      ? 'warning'
+                                      : s.status === 'completed'
+                                        ? 'success'
+                                        : s.status === 'missed'
+                                          ? 'danger'
+                                          : s.status === 'cancelled'
+                                            ? 'neutral'
+                                            : 'info'
+                                  }
+                                  onPress={() => router.push(`/session/${s.id}`)}
+                                />
+                              </View>
+                              <Pressable
+                                onPress={() => handleAddPhotoForSession(s.id)}
+                                disabled={
+                                  Boolean(uploadingPhotoTarget) ||
+                                  planner.isOfflineSnapshot
+                                }
+                                accessibilityRole="button"
+                                accessibilityLabel={`Tambah foto untuk ${task?.title ?? s.taskId}`}
+                                style={({ pressed }) => [
+                                  {
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: 12,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: colors.primarySoft,
+                                    marginRight: 4,
+                                    opacity:
+                                      Boolean(uploadingPhotoTarget) ||
+                                      planner.isOfflineSnapshot
+                                        ? 0.5
+                                        : 1,
+                                    transform: [{ scale: pressed ? 0.92 : 1 }],
+                                  },
+                                  Platform.OS === 'web'
+                                    ? ({ cursor: 'pointer' } as ViewStyle)
+                                    : null,
+                                ]}
+                              >
+                                <DesignIcon
+                                  name="camera"
+                                  size={16}
+                                  color={isUploadingThis ? colors.inkMuted : colors.primary}
+                                />
+                              </Pressable>
+                            </View>
+                            {rowPhotos.length > 0 ? (
                               <ScrollView
                                 horizontal
                                 showsHorizontalScrollIndicator={false}
@@ -1088,6 +1033,8 @@ export default function ScheduleScreen() {
                                   flexDirection: 'row',
                                   alignItems: 'center',
                                   gap: 6,
+                                  paddingHorizontal: 10,
+                                  paddingBottom: 8,
                                 }}
                               >
                                 {rowPhotos.map((p) => (
@@ -1095,11 +1042,11 @@ export default function ScheduleScreen() {
                                     key={p.id}
                                     onPress={() => setSelectedPhoto(p)}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Lihat foto dokumentasi ${task?.title ?? s.taskId}`}
+                                    accessibilityLabel={`Lihat foto ${task?.title ?? s.taskId}`}
                                     style={({ pressed }) => [
                                       {
-                                        width: 34,
-                                        height: 34,
+                                        width: 32,
+                                        height: 32,
                                         borderRadius: 8,
                                         overflow: 'hidden',
                                         backgroundColor: colors.surfaceMuted,
@@ -1117,65 +1064,8 @@ export default function ScheduleScreen() {
                                     />
                                   </Pressable>
                                 ))}
-                                {rowPhotos.length === 0 ? (
-                                  <Text
-                                    style={[
-                                      uiTextStyles.bodySmall,
-                                      { color: colors.inkMuted, fontSize: 11 },
-                                    ]}
-                                  >
-                                    Belum ada foto dokumentasi
-                                  </Text>
-                                ) : null}
                               </ScrollView>
-
-                              <Pressable
-                                onPress={() => handleAddPhotoForSession(s.id)}
-                                disabled={
-                                  Boolean(uploadingPhotoTarget) ||
-                                  planner.isOfflineSnapshot
-                                }
-                                accessibilityRole="button"
-                                accessibilityLabel={`Tambah foto dokumentasi untuk ${task?.title ?? s.taskId}`}
-                                style={({ pressed }) => [
-                                  {
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    paddingHorizontal: 10,
-                                    paddingVertical: 6,
-                                    borderRadius: 999,
-                                    backgroundColor: colors.primarySoft,
-                                    opacity:
-                                      Boolean(uploadingPhotoTarget) ||
-                                      planner.isOfflineSnapshot
-                                        ? 0.5
-                                        : 1,
-                                    transform: [{ scale: pressed ? 0.95 : 1 }],
-                                  },
-                                  Platform.OS === 'web'
-                                    ? ({ cursor: 'pointer' } as ViewStyle)
-                                    : null,
-                                ]}
-                              >
-                                <DesignIcon
-                                  name="camera"
-                                  size={13}
-                                  color={colors.primary}
-                                />
-                                <Text
-                                  style={{
-                                    fontSize: 11,
-                                    fontWeight: '700',
-                                    color: colors.primary,
-                                  }}
-                                >
-                                  {isUploadingThis
-                                    ? 'Mengunggah…'
-                                    : '+ Tambah foto'}
-                                </Text>
-                              </Pressable>
-                            </View>
+                            ) : null}
                             {idx < sessions.length - 1 ? <Divider /> : null}
                           </View>
                         );
