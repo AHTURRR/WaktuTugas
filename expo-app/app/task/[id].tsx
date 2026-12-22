@@ -7,6 +7,7 @@ import {
   TimePickerField,
 } from '../../src/components/DateTimePickerField';
 import { DesignIcon } from '../../src/components/DesignIcon';
+import { TaskNoteWorkspace } from '../../src/components/TaskNoteWorkspace';
 import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
@@ -478,20 +479,12 @@ export default function TaskFormScreen() {
           </View>
         </PaperCard>
 
-        {/* Catatan & Tautan Referensi (F1) */}
+        {/* Workspace Catatan & Checklist ala Notion + Tautan Referensi */}
         <PaperCard>
-          <SectionHeader
-            title="Konteks & referensi"
-            subtitle="Simpan catatan singkat atau tautan soal/dokumen agar langsung siap saat sesi dimulai."
-          />
-          <AppTextField
-            label="Catatan tugas (opsional)"
+          <TaskNoteWorkspace
             value={notes}
             onChangeText={setNotes}
-            editable={!locked}
-            multiline
-            maxLength={1000}
-            placeholder="Contoh: Fokus bab 3 dan uji validasi API"
+            disabled={locked}
           />
           <AppTextField
             label="Tautan referensi (opsional)"
