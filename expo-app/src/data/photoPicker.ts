@@ -55,79 +55,91 @@ function normalizeMimeType(mime?: string | null, fileName?: string): string {
   return 'image/jpeg';
 }
 
+async function readFileDirectly(file: File): Promise<PickedPhoto> {
+  const mimeType = normalizeMimeType(file.type, file.name);
+  const ab = await file.arrayBuffer();
+  const bytes = new Uint8Array(ab);
+  if (bytes.byteLength === 0) {
+    throw new Error('File gambar kosong atau tidak terbaca.');
+  }
+  const b64 = uint8ToBase64(bytes);
+  return {
+    fileName: file.name || `doc-${Date.now()}.jpg`,
+    mimeType,
+    sizeBytes: bytes.byteLength,
+    bytes,
+    previewDataUrl: `data:${mimeType};base64,${b64}`,
+  };
+}
+
 async function compressWebImage(file: File): Promise<PickedPhoto> {
   const maxDimension = 1280;
-  const fallbackMime = normalizeMimeType(file.type, file.name);
 
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
-    const ab = await file.arrayBuffer();
-    const bytes = new Uint8Array(ab);
-    const b64 = uint8ToBase64(bytes);
-    return {
-      fileName: file.name || `doc-${Date.now()}.jpg`,
-      mimeType: fallbackMime,
-      sizeBytes: bytes.byteLength,
-      bytes,
-      previewDataUrl: `data:${fallbackMime};base64,${b64}`,
-    };
+    return readFileDirectly(file);
   }
 
-  return new Promise<PickedPhoto>((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.max(1, Math.round((height * maxDimension) / width));
-            width = maxDimension;
-          } else {
-            width = Math.max(1, Math.round((width * maxDimension) / height));
-            height = maxDimension;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          throw new Error('Gagal memproses gambar.');
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          async (blob) => {
-            URL.revokeObjectURL(objectUrl);
-            if (!blob) {
-              reject(new Error('Gagal mengompresi foto.'));
-              return;
+  try {
+    return await new Promise<PickedPhoto>((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxDimension || height > maxDimension) {
+            if (width >= height) {
+              height = Math.max(1, Math.round((height * maxDimension) / width));
+              width = maxDimension;
+            } else {
+              width = Math.max(1, Math.round((width * maxDimension) / height));
+              height = maxDimension;
             }
-            const ab = await blob.arrayBuffer();
-            const bytes = new Uint8Array(ab);
-            const mimeType = 'image/jpeg';
-            const b64 = uint8ToBase64(bytes);
-            resolve({
-              fileName: file.name.replace(/\.[^.]+$/, '') + '.jpg',
-              mimeType,
-              sizeBytes: bytes.byteLength,
-              bytes,
-              previewDataUrl: `data:${mimeType};base64,${b64}`,
-            });
-          },
-          'image/jpeg',
-          0.82,
-        );
-      } catch (err) {
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            throw new Error('Gagal memproses gambar.');
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            async (blob) => {
+              URL.revokeObjectURL(objectUrl);
+              if (!blob) {
+                reject(new Error('Gagal mengompresi foto.'));
+                return;
+              }
+              const ab = await blob.arrayBuffer();
+              const bytes = new Uint8Array(ab);
+              const mimeType = 'image/jpeg';
+              const b64 = uint8ToBase64(bytes);
+              resolve({
+                fileName: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+                mimeType,
+                sizeBytes: bytes.byteLength,
+                bytes,
+                previewDataUrl: `data:${mimeType};base64,${b64}`,
+              });
+            },
+            'image/jpeg',
+            0.82,
+          );
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
         URL.revokeObjectURL(objectUrl);
-        reject(err);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('File gambar tidak dapat dibaca.'));
-    };
-    img.src = objectUrl;
-  });
+        reject(new Error('Canvas fallback'));
+      };
+      img.src = objectUrl;
+    });
+  } catch {
+    // Fallback to raw file bytes if browser canvas cannot decode format (e.g. HEIC)
+    return readFileDirectly(file);
+  }
 }
 
 function pickPhotoOnWeb(): Promise<PickedPhoto | null> {
@@ -139,47 +151,83 @@ function pickPhotoOnWeb(): Promise<PickedPhoto | null> {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    input.style.display = 'none';
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.top = '-9999px';
+    input.style.opacity = '0';
 
     let settled = false;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
+
     const cleanup = () => {
+      if (focusTimer !== null) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      window.removeEventListener('focus', onFocus);
       if (input.parentNode) {
         input.parentNode.removeChild(input);
       }
     };
 
-    input.onchange = async () => {
+    const finishResolve = (val: PickedPhoto | null) => {
       if (settled) return;
       settled = true;
-      const file = input.files?.[0];
       cleanup();
+      resolve(val);
+    };
+
+    const finishReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    const handleChange = async () => {
+      if (focusTimer !== null) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      const file = input.files?.[0];
       if (!file) {
-        resolve(null);
+        finishResolve(null);
         return;
       }
       try {
         const picked = await compressWebImage(file);
         if (picked.sizeBytes > MAX_PHOTO_BYTES) {
-          reject(new Error('Ukuran foto melebihi batas 5 MB setelah kompresi.'));
+          finishReject(
+            new Error('Ukuran foto melebihi batas 5 MB setelah kompresi.'),
+          );
           return;
         }
-        resolve(picked);
+        finishResolve(picked);
       } catch (err) {
-        reject(err);
+        finishReject(err);
       }
     };
 
-    // Detect dialog cancel via window focus
-    const onFocus = () => {
-      window.removeEventListener('focus', onFocus);
-      setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          resolve(null);
-        }
-      }, 400);
+    const handleCancel = () => {
+      finishResolve(null);
     };
+
+    // Fallback for browsers without input 'cancel' event:
+    // wait long enough for 'change' to fire and double-check input.files is empty.
+    const onFocus = () => {
+      if (settled) return;
+      if (focusTimer !== null) clearTimeout(focusTimer);
+      focusTimer = setTimeout(() => {
+        if (settled) return;
+        if (input.files && input.files.length > 0) return;
+        finishResolve(null);
+      }, 1500);
+    };
+
+    input.addEventListener('change', () => {
+      void handleChange();
+    });
+    input.addEventListener('cancel', handleCancel);
     window.addEventListener('focus', onFocus);
 
     document.body.appendChild(input);

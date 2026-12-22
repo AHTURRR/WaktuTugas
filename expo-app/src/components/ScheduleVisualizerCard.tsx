@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import {
   uiTextStyles,
   useIsDesktopWeb,
 } from './ui';
+import { SessionPhoto } from '../data/sessionDocumentationApi';
 import {
   TimelineBlock,
   TimelineBlockKind,
@@ -47,8 +49,16 @@ function minuteOfDayWib(date: Date): number {
 
 export function ScheduleVisualizerCard({
   usePreview = false,
+  photos = [],
+  onAddPhotoForSession,
+  onAddPhotoForDate,
+  onSelectPhoto,
 }: {
   usePreview?: boolean;
+  photos?: readonly SessionPhoto[];
+  onAddPhotoForSession?: (sessionId: string) => void;
+  onAddPhotoForDate?: (dateUtc: Date) => void;
+  onSelectPhoto?: (photo: SessionPhoto) => void;
 }) {
   const planner = usePlanner();
   const router = useRouter();
@@ -60,6 +70,28 @@ export function ScheduleVisualizerCard({
   const [weekPage, setWeekPage] = useState<0 | 1>(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const stripRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+
+  const photosByDateKey = useMemo(() => {
+    const map = new Map<string, SessionPhoto[]>();
+    for (const p of photos) {
+      const refDate = p.sessionStartsAt ?? p.createdAt;
+      const key = wibDateKey(refDate);
+      const list = map.get(key);
+      if (list) list.push(p);
+      else map.set(key, [p]);
+    }
+    return map;
+  }, [photos]);
+
+  const photosBySessionId = useMemo(() => {
+    const map = new Map<string, SessionPhoto[]>();
+    for (const p of photos) {
+      const list = map.get(p.sessionId);
+      if (list) list.push(p);
+      else map.set(p.sessionId, [p]);
+    }
+    return map;
+  }, [photos]);
 
   const model = useMemo(
     () =>
@@ -231,6 +263,10 @@ export function ScheduleVisualizerCard({
     }
 
     const isInteractive = Boolean(block.sessionId || block.activityId);
+    const blockPhotos = block.sessionId
+      ? photosBySessionId.get(block.sessionId) ?? []
+      : [];
+    const firstBlockPhoto = blockPhotos[0] ?? null;
 
     return (
       <Pressable
@@ -263,20 +299,74 @@ export function ScheduleVisualizerCard({
             : null,
         ]}
       >
-        <Text
-          numberOfLines={height >= 44 ? 2 : 1}
-          style={[styles.eventTitle, { color: colors.ink }]}
-        >
-          {block.label}
-        </Text>
-        {height >= 36 ? (
-          <Text
-            numberOfLines={1}
-            style={[styles.eventTime, { color: theme.fg }]}
-          >
-            {clockLabel(block.startsAt)}–{clockLabel(block.endsAt)}
-          </Text>
-        ) : null}
+        <View style={styles.eventBlockRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              numberOfLines={height >= 44 ? 2 : 1}
+              style={[styles.eventTitle, { color: colors.ink }]}
+            >
+              {block.label}
+            </Text>
+            {height >= 36 ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.eventTime, { color: theme.fg }]}
+              >
+                {clockLabel(block.startsAt)}–{clockLabel(block.endsAt)}
+              </Text>
+            ) : null}
+          </View>
+          {firstBlockPhoto && firstBlockPhoto.imageUrl ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onSelectPhoto?.(firstBlockPhoto);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Lihat foto dokumentasi ${block.label}`}
+              style={styles.blockPhotoWrap}
+            >
+              <Image
+                source={{ uri: firstBlockPhoto.imageUrl }}
+                resizeMode="cover"
+                style={styles.blockPhotoThumb}
+              />
+              {blockPhotos.length > 1 ? (
+                <View style={styles.miniPhotoCount}>
+                  <Text style={styles.miniPhotoCountText}>
+                    +{blockPhotos.length - 1}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+          {!usePreview &&
+          block.sessionId &&
+          onAddPhotoForSession &&
+          mode === 'day' &&
+          height >= 30 ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onAddPhotoForSession(block.sessionId!);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Tambah foto dokumentasi untuk ${block.label}`}
+              style={({ pressed }) => [
+                styles.blockCameraBtn,
+                {
+                  backgroundColor: colors.surface,
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <DesignIcon name="camera" size={13} color={colors.primary} />
+            </Pressable>
+          ) : null}
+        </View>
       </Pressable>
     );
   };
@@ -452,6 +542,8 @@ export function ScheduleVisualizerCard({
             const p = toWibParts(day.dateUtc);
             const isSelected = idx === safeIndex;
             const isToday = day.dateKey === todayKey;
+            const dayPhotos = photosByDateKey.get(day.dateKey) ?? [];
+            const firstDayPhoto = dayPhotos[0] ?? null;
             return (
               <Pressable
                 key={day.dateKey}
@@ -491,21 +583,29 @@ export function ScheduleVisualizerCard({
                 >
                   {p.day}
                 </Text>
-                <View
-                  style={[
-                    styles.dayDot,
-                    {
-                      backgroundColor:
-                        day.deadlines.length > 0
-                          ? colors.pastelAmberFg
-                          : day.sessionCount > 0
-                            ? isSelected
-                              ? colors.onPrimary
-                              : colors.primary
-                            : 'transparent',
-                    },
-                  ]}
-                />
+                {firstDayPhoto && firstDayPhoto.imageUrl ? (
+                  <Image
+                    source={{ uri: firstDayPhoto.imageUrl }}
+                    resizeMode="cover"
+                    style={styles.dayPillPhoto}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.dayDot,
+                      {
+                        backgroundColor:
+                          day.deadlines.length > 0
+                            ? colors.pastelAmberFg
+                            : day.sessionCount > 0
+                              ? isSelected
+                                ? colors.onPrimary
+                                : colors.primary
+                              : 'transparent',
+                      },
+                    ]}
+                  />
+                )}
               </Pressable>
             );
           })}
@@ -580,27 +680,33 @@ export function ScheduleVisualizerCard({
                         : `${items.length} agenda`;
                   const deadlines = cell.summary?.deadlines ?? [];
                   const inHorizon = cell.horizonIndex !== null;
+                  const cellPhotos = photosByDateKey.get(cell.dateKey) ?? [];
+                  const firstCellPhoto = cellPhotos[0] ?? null;
 
                   return (
                     <Pressable
                       key={cell.dateKey}
-                      disabled={!inHorizon}
+                      disabled={!inHorizon && !firstCellPhoto}
                       onPress={() => {
                         if (cell.horizonIndex !== null) {
                           setSelectedIndex(cell.horizonIndex);
                           setMode('day');
+                        } else if (firstCellPhoto) {
+                          onSelectPhoto?.(firstCellPhoto);
                         }
                       }}
-                      accessibilityRole={inHorizon ? 'button' : 'none'}
+                      accessibilityRole={
+                        inHorizon || firstCellPhoto ? 'button' : 'none'
+                      }
                       accessibilityLabel={
                         inHorizon
-                          ? `Tanggal ${cell.dayNum}, ${studyCount} sesi, ${activityCount} kegiatan`
+                          ? `Tanggal ${cell.dayNum}, ${studyCount} sesi, ${activityCount} kegiatan${cellPhotos.length > 0 ? `, ${cellPhotos.length} foto dokumentasi` : ''}`
                           : `Tanggal ${cell.dayNum}`
                       }
                       style={[
                         styles.monthCell,
                         {
-                          minHeight: isDesktop ? 92 : 64,
+                          minHeight: isDesktop ? 96 : 68,
                           backgroundColor: isSelected
                             ? `${colors.primarySoft}66`
                             : inHorizon
@@ -609,32 +715,66 @@ export function ScheduleVisualizerCard({
                           borderLeftWidth: cIdx > 0 ? 1 : 0,
                           borderLeftColor: colors.border,
                         },
-                        inHorizon && Platform.OS === 'web'
+                        (inHorizon || firstCellPhoto) && Platform.OS === 'web'
                           ? ({ cursor: 'pointer' } as ViewStyle)
                           : null,
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.monthDayBadge,
-                          isToday && { backgroundColor: colors.primary },
-                        ]}
-                      >
-                        <Text
+                      <View style={styles.monthCellTopRow}>
+                        {firstCellPhoto && firstCellPhoto.imageUrl ? (
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              onSelectPhoto?.(firstCellPhoto);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Lihat foto tanggal ${cell.dayNum}`}
+                            style={[
+                              styles.monthPinnedPhotoWrap,
+                              {
+                                width: isDesktop ? 30 : 22,
+                                height: isDesktop ? 30 : 22,
+                              },
+                            ]}
+                          >
+                            <Image
+                              source={{ uri: firstCellPhoto.imageUrl }}
+                              resizeMode="cover"
+                              style={styles.monthPinnedPhoto}
+                            />
+                            {cellPhotos.length > 1 ? (
+                              <View style={styles.miniPhotoCount}>
+                                <Text style={styles.miniPhotoCountText}>
+                                  +{cellPhotos.length - 1}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </Pressable>
+                        ) : (
+                          <View />
+                        )}
+                        <View
                           style={[
-                            styles.monthDayNum,
-                            {
-                              color: isToday
-                                ? colors.onPrimary
-                                : cell.inCurrentMonth
-                                  ? colors.ink
-                                  : colors.inkMuted,
-                              opacity: cell.inCurrentMonth ? 1 : 0.45,
-                            },
+                            styles.monthDayBadge,
+                            isToday && { backgroundColor: colors.primary },
                           ]}
                         >
-                          {cell.dayNum}
-                        </Text>
+                          <Text
+                            style={[
+                              styles.monthDayNum,
+                              {
+                                color: isToday
+                                  ? colors.onPrimary
+                                  : cell.inCurrentMonth
+                                    ? colors.ink
+                                    : colors.inkMuted,
+                                opacity: cell.inCurrentMonth ? 1 : 0.45,
+                              },
+                            ]}
+                          >
+                            {cell.dayNum}
+                          </Text>
+                        </View>
                       </View>
 
                       {deadlines.slice(0, 1).map((t) => (
@@ -728,6 +868,8 @@ export function ScheduleVisualizerCard({
             {visibleDays.map((day) => {
               const p = toWibParts(day.dateUtc);
               const isToday = day.dateKey === todayKey;
+              const colPhotos = photosByDateKey.get(day.dateKey) ?? [];
+              const firstColPhoto = colPhotos[0] ?? null;
               return (
                 <Pressable
                   key={day.dateKey}
@@ -755,20 +897,46 @@ export function ScheduleVisualizerCard({
                       ? fullShortDayLabel(day.dateUtc)
                       : WEEKDAYS_SHORT_ID[p.weekday - 1]}
                   </Text>
-                  <View
-                    style={[
-                      styles.calDateBadge,
-                      isToday && { backgroundColor: colors.primary },
-                    ]}
-                  >
-                    <Text
+                  <View style={styles.calDateRow}>
+                    <View
                       style={[
-                        styles.calDateNum,
-                        { color: isToday ? colors.onPrimary : colors.ink },
+                        styles.calDateBadge,
+                        isToday && { backgroundColor: colors.primary },
                       ]}
                     >
-                      {p.day}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.calDateNum,
+                          { color: isToday ? colors.onPrimary : colors.ink },
+                        ]}
+                      >
+                        {p.day}
+                      </Text>
+                    </View>
+                    {firstColPhoto && firstColPhoto.imageUrl ? (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          onSelectPhoto?.(firstColPhoto);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Foto dokumentasi tanggal ${p.day}`}
+                        style={styles.headerPinnedPhotoWrap}
+                      >
+                        <Image
+                          source={{ uri: firstColPhoto.imageUrl }}
+                          resizeMode="cover"
+                          style={styles.headerPinnedPhoto}
+                        />
+                        {colPhotos.length > 1 ? (
+                          <View style={styles.miniPhotoCount}>
+                            <Text style={styles.miniPhotoCountText}>
+                              +{colPhotos.length - 1}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    ) : null}
                   </View>
                   {day.deadlines.slice(0, 2).map((t) => (
                     <View
@@ -891,6 +1059,106 @@ export function ScheduleVisualizerCard({
         </View>
       </ScrollView>
       )}
+
+      {/* Pinned Documentation Strip for Selected Day */}
+      {!usePreview && (onAddPhotoForDate || photos.length > 0) && selectedDay ? (
+        <View
+          style={[
+            styles.dayDocStrip,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.dayDocHeader}>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  uiTextStyles.bodySmall,
+                  { color: colors.ink, fontWeight: '700' },
+                ]}
+              >
+                Dokumentasi {fullShortDayLabel(selectedDay.dateUtc)}
+              </Text>
+              <Text
+                style={[
+                  uiTextStyles.bodySmall,
+                  { color: colors.inkSecondary, fontSize: 11 },
+                ]}
+              >
+                {(photosByDateKey.get(selectedDay.dateKey)?.length ?? 0) > 0
+                  ? `${photosByDateKey.get(selectedDay.dateKey)?.length} foto tertempel pada tanggal ini`
+                  : 'Belum ada foto tertempel di tanggal ini.'}
+              </Text>
+            </View>
+            {onAddPhotoForDate ? (
+              <Pressable
+                onPress={() => onAddPhotoForDate(selectedDay.dateUtc)}
+                accessibilityRole="button"
+                accessibilityLabel="Tambah foto dokumentasi untuk tanggal ini"
+                style={({ pressed }) => [
+                  styles.dayDocAddBtn,
+                  {
+                    backgroundColor: colors.accent,
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon name="camera" size={14} color={colors.onAccent} />
+                <Text
+                  style={[styles.dayDocAddText, { color: colors.onAccent }]}
+                >
+                  Tambah foto
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {(photosByDateKey.get(selectedDay.dateKey)?.length ?? 0) > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.dayDocThumbsRow}
+            >
+              {(photosByDateKey.get(selectedDay.dateKey) ?? []).map((p) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => onSelectPhoto?.(p)}
+                  accessibilityRole="button"
+                  accessibilityLabel={p.caption || p.taskTitle || 'Lihat foto'}
+                  style={({ pressed }) => [
+                    styles.dayDocThumbCard,
+                    { transform: [{ scale: pressed ? 0.95 : 1 }] },
+                    Platform.OS === 'web'
+                      ? ({ cursor: 'pointer' } as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <Image
+                    source={{ uri: p.imageUrl }}
+                    resizeMode="cover"
+                    style={styles.dayDocThumbImg}
+                  />
+                  {p.taskTitle ? (
+                    <View style={styles.dayDocThumbLabel}>
+                      <Text
+                        numberOfLines={1}
+                        style={styles.dayDocThumbLabelText}
+                      >
+                        {p.taskTitle}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Legend */}
       <View style={styles.legendRow}>
@@ -1202,5 +1470,148 @@ const styles = StyleSheet.create({
     fontFamily: AppFonts.mono,
     fontSize: 9.5,
     paddingLeft: 2,
+  },
+  eventBlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  blockPhotoWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  blockPhotoThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  blockCameraBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayPillPhoto: {
+    width: 16,
+    height: 16,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+  },
+  monthCellTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 2,
+  },
+  monthPinnedPhotoWrap: {
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    shadowColor: '#131229',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  monthPinnedPhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  calDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  headerPinnedPhotoWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  headerPinnedPhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  miniPhotoCount: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(19, 18, 41, 0.85)',
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    borderTopLeftRadius: 4,
+  },
+  miniPhotoCountText: {
+    fontFamily: AppFonts.mono,
+    fontSize: 8,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  dayDocStrip: {
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  dayDocHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  dayDocAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  dayDocAddText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  dayDocThumbsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  dayDocThumbCard: {
+    width: 68,
+    height: 68,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  dayDocThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  dayDocThumbLabel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(19, 18, 41, 0.78)',
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  dayDocThumbLabelText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

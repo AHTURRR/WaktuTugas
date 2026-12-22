@@ -38,7 +38,7 @@ import {
   updateSessionPhotoCaption,
   uploadSessionPhoto,
 } from '../src/data/sessionDocumentationApi';
-import { clockLabel, dateLabel } from '../src/planner/time';
+import { clockLabel, dateLabel, wibDateKey } from '../src/planner/time';
 import { usePlanner } from '../src/state/PlannerContext';
 import { useAppTheme } from '../src/theme/ThemeContext';
 import { AppFonts, AppLayout } from '../src/theme/tokens';
@@ -72,10 +72,14 @@ export default function GalleryScreen() {
   );
 
   useEffect(() => {
-    if (!chosenSessionId && sortedSessions.length > 0) {
-      setChosenSessionId(sortedSessions[0].id);
+    if (!chosenSessionId) {
+      if (sortedSessions.length > 0) {
+        setChosenSessionId(sortedSessions[0].id);
+      } else {
+        setChosenSessionId(`cal-${wibDateKey(planner.now)}`);
+      }
     }
-  }, [chosenSessionId, sortedSessions]);
+  }, [chosenSessionId, sortedSessions, planner.now]);
 
   const loadGallery = useCallback(
     async (silent = false) => {
@@ -124,23 +128,19 @@ export default function GalleryScreen() {
   const handleUploadFromGallery = async () => {
     if (uploading) return;
     const session = sortedSessions.find((s) => s.id === chosenSessionId);
-    if (!session) {
-      showToast({
-        message: 'Pilih sesi jadwal terlebih dahulu.',
-        tone: 'warning',
-      });
-      return;
-    }
-    const task = planner.taskById(session.taskId);
+    const fallbackDateKey = wibDateKey(planner.now);
+    const task = session ? planner.taskById(session.taskId) : undefined;
     setUploading(true);
     try {
       const picked = await pickDocumentationPhoto();
       if (!picked) return;
       const created = await uploadSessionPhoto({
-        sessionId: session.id,
-        taskId: task?.id ?? session.taskId,
-        taskTitle: task?.title ?? session.taskId,
-        sessionStartsAt: session.startsAt,
+        sessionId: session ? session.id : `cal-${fallbackDateKey}`,
+        taskId: session ? (task?.id ?? session.taskId) : null,
+        taskTitle: session
+          ? (task?.title ?? session.taskId)
+          : `Dokumentasi ${dateLabel(planner.now)}`,
+        sessionStartsAt: session ? session.startsAt : planner.now,
         caption: captionDraft,
         photo: picked,
         isDemoMode: planner.isDemoMode,
@@ -246,17 +246,7 @@ export default function GalleryScreen() {
             </View>
 
             <Pressable
-              onPress={() => {
-                if (sortedSessions.length === 0) {
-                  showToast({
-                    message:
-                      'Buat dan konfirmasi jadwal terlebih dahulu sebelum menambah dokumentasi.',
-                    tone: 'info',
-                  });
-                  return;
-                }
-                setUploadModalOpen(true);
-              }}
+              onPress={() => setUploadModalOpen(true)}
               disabled={offline}
               accessibilityRole="button"
               accessibilityLabel="Tambah foto dokumentasi"
@@ -452,7 +442,11 @@ export default function GalleryScreen() {
         onClose={() => setSelectedPhoto(null)}
         onSaveCaption={handleSaveCaption}
         onDelete={handleDelete}
-        onOpenSession={(sessionId) => router.push(`/session/${sessionId}`)}
+        onOpenSession={
+          selectedPhoto && !selectedPhoto.sessionId.startsWith('cal-')
+            ? (sessionId) => router.push(`/session/${sessionId}`)
+            : undefined
+        }
       />
 
       {/* Quick Upload Modal from Gallery */}
@@ -500,6 +494,34 @@ export default function GalleryScreen() {
               style={styles.sessionPickerList}
               contentContainerStyle={{ gap: 6 }}
             >
+              {sortedSessions.length === 0 ? (
+                <View
+                  style={[
+                    styles.sessionOption,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.primary, fontWeight: '700' },
+                    ]}
+                  >
+                    Dokumentasi {dateLabel(planner.now)}
+                  </Text>
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.inkSecondary, fontSize: 11 },
+                    ]}
+                  >
+                    Foto akan langsung tertempel di kalender hari ini
+                  </Text>
+                </View>
+              ) : null}
               {sortedSessions.slice(0, 20).map((s) => {
                 const t = planner.taskById(s.taskId);
                 const selected = s.id === chosenSessionId;
