@@ -9,6 +9,8 @@ import {
 import { DesignIcon } from '../../src/components/DesignIcon';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { ListCardSkeleton } from '../../src/components/SkeletonLoader';
+import { TasksBoardView } from '../../src/components/TasksBoardView';
+import { TasksTableView } from '../../src/components/TasksTableView';
 import { useToast } from '../../src/components/ToastProvider';
 import {
   AppButton,
@@ -210,6 +212,7 @@ export default function TasksScreen() {
   );
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [taskTab, setTaskTab] = useState<'active' | 'completed' | 'all'>('active');
+  const [viewMode, setViewMode] = useState<'list' | 'board' | 'table'>('list');
 
   const now = planner.now;
   const todayParts = toWibParts(now);
@@ -486,45 +489,103 @@ export default function TasksScreen() {
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: colors.panel,
-              borderRadius: 999,
-              padding: 4,
-              gap: 4,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
               marginBottom: AppLayout.space12,
             }}
           >
-            {(
-              [
-                { id: 'active', label: `Aktif (${allTasks.length - completedTotal})` },
-                { id: 'completed', label: `Selesai (${completedTotal})` },
-                { id: 'all', label: `Semua (${allTasks.length})` },
-              ] as const
-            ).map((tab) => {
-              const selected = taskTab === tab.id;
-              return (
-                <Pressable
-                  key={tab.id}
-                  onPress={() => setTaskTab(tab.id)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                    alignItems: 'center',
-                    backgroundColor: selected ? colors.accent : 'transparent',
-                  }}
-                >
-                  <Text
+            <View
+              style={{
+                flex: 1,
+                minWidth: 220,
+                flexDirection: 'row',
+                backgroundColor: colors.panel,
+                borderRadius: 999,
+                padding: 4,
+                gap: 4,
+              }}
+            >
+              {(
+                [
+                  { id: 'active', label: `Aktif (${allTasks.length - completedTotal})` },
+                  { id: 'completed', label: `Selesai (${completedTotal})` },
+                  { id: 'all', label: `Semua (${allTasks.length})` },
+                ] as const
+              ).map((tab) => {
+                const selected = taskTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setTaskTab(tab.id)}
                     style={{
-                      fontSize: 12.5,
-                      fontWeight: '800',
-                      color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                      flex: 1,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      backgroundColor: selected ? colors.accent : 'transparent',
                     }}
                   >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '800',
+                        color: selected ? colors.onAccent : 'rgba(255,255,255,0.78)',
+                      }}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Notion-style View Switcher: List | Board | Table */}
+            <View
+              style={{
+                flexDirection: 'row',
+                backgroundColor: colors.surfaceMuted,
+                borderRadius: 999,
+                padding: 3,
+                gap: 2,
+              }}
+            >
+              {(
+                [
+                  { id: 'list', label: 'List' },
+                  { id: 'board', label: 'Board' },
+                  { id: 'table', label: 'Table' },
+                ] as const
+              ).map((opt) => {
+                const selected = viewMode === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => setViewMode(opt.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: selected ? colors.primary : 'transparent',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '800',
+                        color: selected ? colors.onPrimary : colors.inkSecondary,
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         ) : null}
 
@@ -551,6 +612,29 @@ export default function TasksScreen() {
                 onPress={clearFilters}
               />
             }
+          />
+        ) : viewMode === 'board' ? (
+          <TasksBoardView
+            overdue={groups.overdue}
+            today={groups.today}
+            upcoming={groups.upcoming}
+            completed={groups.completed}
+            locked={locked}
+            onOpenTask={(taskId) => router.push(`/task/${taskId}`)}
+            onToggleComplete={(task) => void handleMarkTaskComplete(task)}
+          />
+        ) : viewMode === 'table' ? (
+          <TasksTableView
+            tasks={
+              taskTab === 'active'
+                ? [...groups.overdue, ...groups.today, ...groups.upcoming]
+                : taskTab === 'completed'
+                  ? groups.completed
+                  : filteredTasks
+            }
+            locked={locked}
+            onOpenTask={(taskId) => router.push(`/task/${taskId}`)}
+            onToggleComplete={(task) => void handleMarkTaskComplete(task)}
           />
         ) : (
           (
