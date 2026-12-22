@@ -219,12 +219,12 @@ export default function HomeScreen() {
         }
         description={
           nextSession
-            ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB (${minutesBetween(nextSession.startsAt, nextSession.endsAt)} mnt)`
+            ? `${dateLabel(nextSession.startsAt)} · ${clockLabel(nextSession.startsAt)}–${clockLabel(nextSession.endsAt)} WIB`
             : active.length === 0
               ? !auth.isDemo && tasks.length === 0
-                ? 'Akun siap digunakan. Mulai cepat untuk menyusun jadwal 14 hari.'
-                : 'Tambahkan tugas atau atur jam kosong untuk menyusun jadwal.'
-              : `Total ${formatMinutesDuration(totalRemaining)} sisa pengerjaan. Hitung jadwal di tab Jadwal.`
+                ? 'Mulai cepat untuk susun jadwal 14 hari.'
+                : 'Tambah tugas atau atur jam luang.'
+              : `${formatMinutesDuration(totalRemaining)} sisa pengerjaan`
         }
         footer={
           <View
@@ -1035,13 +1035,9 @@ export default function HomeScreen() {
       {isDesktop ? (
         <PageHeading
           title={
-            !auth.isDemo && firstName ? `Ringkasan · ${firstName}` : 'Ringkasan'
+            !auth.isDemo && firstName ? `Halo, ${firstName}` : 'Ringkasan'
           }
-          subtitle={
-            auth.isDemo
-              ? `${todayLabel} · Data Demo Lokal`
-              : `${todayLabel} · ${auth.email ?? 'Akun terhubung (WIB)'}`
-          }
+          subtitle={todayLabel}
         />
       ) : null}
       {planner.isPending && tasks.length === 0 ? (

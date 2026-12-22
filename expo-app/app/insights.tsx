@@ -43,22 +43,22 @@ export default function StudyInsightsScreen() {
     <PageContent>
       <FocusPanel
         useBrandLogo
-        eyebrow="REFLEKSI PRIBADI"
+        eyebrow="WAWASAN"
         icon="checkCircle"
         title={
           report.isEmpty
-            ? 'Mulai catat\nlangkah Anda.'
+            ? 'Belum ada sesi'
             : formatMinutesDuration(report.totalCompletedMinutes)
         }
         description={
           report.isEmpty
-            ? 'Selesaikan sesi belajar pertama untuk melihat pola fokus, konsistensi, dan akurasi estimasi Anda.'
-            : `${report.totalCompletedSessions} sesi selesai · ${report.activeDaysLast14} hari aktif dalam 14 hari terakhir.`
+            ? 'Selesaikan sesi pertama untuk melihat ringkasan.'
+            : `${report.totalCompletedSessions} sesi · ${report.activeDaysLast14} hari aktif (14h)`
         }
         footer={
           report.completionRatePercent !== null ? (
             <StatusBadge
-              label={`Tingkat penyelesaian ${report.completionRatePercent}%`}
+              label={`Selesai ${report.completionRatePercent}%`}
               tone={report.completionRatePercent >= 75 ? 'success' : 'info'}
               icon="checkCircle"
             />
@@ -68,15 +68,14 @@ export default function StudyInsightsScreen() {
 
       {report.isEmpty ? (
         <EmptyState
-          title="Belum ada data refleksi"
-          message="Setiap sesi yang Anda tutup akan memperkaya ringkasan ini secara otomatis tanpa sistem hukuman."
+          title="Belum ada data"
+          message="Tutup sesi belajar untuk mulai mengisi wawasan."
         />
       ) : (
         <>
           <PaperCard>
             <SectionHeader
-              title="Konsistensi sehat"
-              subtitle="Melihat kemajuan jujur Anda tanpa tekanan streak yang menghukum."
+              title="Konsistensi"
             />
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <MetricTile

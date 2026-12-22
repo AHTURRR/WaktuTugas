@@ -100,15 +100,15 @@ export default function AccountScreen() {
     <PageContent>
       <FocusPanel
         useBrandLogo
-        eyebrow="RUANG PRIBADI"
+        eyebrow="AKUN"
         icon="user"
         title={auth.userName ?? 'Mahasiswa demo'}
         description={
-          auth.email ?? 'Coba, atur, dan jelajahi perencanaan lokal.'
+          auth.email ?? 'Mode lokal.'
         }
         footer={
           <StatusBadge
-            label={auth.isCloud ? 'Akun daring' : 'Demo lokal'}
+            label={auth.isCloud ? 'Daring' : 'Lokal'}
             tone={auth.isCloud ? 'success' : 'neutral'}
             icon="user"
           />

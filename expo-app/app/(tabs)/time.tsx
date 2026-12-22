@@ -220,7 +220,6 @@ export default function TimeScreen() {
         {isDesktop ? (
           <PageHeading
             title="Waktu & kapasitas"
-            subtitle="Atur jam belajar mingguan, kegiatan pengurang, dan hari istirahat."
           />
         ) : null}
 
@@ -229,10 +228,10 @@ export default function TimeScreen() {
           primary={
             <>
               <FocusPanel
-                eyebrow="KAPASITAS BERSIH / 14 HARI"
+                eyebrow="KAPASITAS 14 HARI"
                 icon="clock"
                 title={formatMinutesDuration(totalMinutes)}
-                description="Waktu belajar bersih setelah dikurangi jadwal kuliah, kegiatan tetap, penutupan, dan sesi selesai."
+                description="Waktu belajar bersih setelah jadwal & istirahat."
                 footer={
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ flex: 1 }}>
@@ -262,8 +261,7 @@ export default function TimeScreen() {
               <ErrorNotice message={planner.error} />
 
               <SectionHeader
-                title="Waktu belajar yang diizinkan"
-                subtitle="Pola mingguan dan rentang tambahan per tanggal."
+                title="Waktu luang"
               />
               {planner.snapshot.timeWindows.length === 0 ? (
                 <EmptyState

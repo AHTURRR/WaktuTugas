@@ -429,8 +429,8 @@ export function FocusPanel({
           styles.displayTitle,
           {
             color: colors.onPanel,
-            marginTop: 12,
-            paddingRight: useBrandLogo ? 84 : 0,
+            marginTop: 8,
+            paddingRight: useBrandLogo ? 76 : 0,
           },
         ]}
       >
@@ -439,10 +439,10 @@ export function FocusPanel({
       {description ? (
         <Text
           style={[
-            styles.bodyMedium,
+            styles.bodySmall,
             {
               color: colors.onPanel,
-              marginTop: AppLayout.space8,
+              marginTop: 3,
               opacity: 0.84,
             },
           ]}
@@ -450,7 +450,7 @@ export function FocusPanel({
           {description}
         </Text>
       ) : null}
-      {footer ? <View style={{ marginTop: 14 }}>{footer}</View> : null}
+      {footer ? <View style={{ marginTop: 10 }}>{footer}</View> : null}
     </View>
   );
 }
@@ -466,7 +466,7 @@ export function PageHeading({
 }) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.rowStart, { marginBottom: AppLayout.space16 }]}>
+    <View style={[styles.rowStart, { marginBottom: 10 }]}>
       <View style={styles.flex}>
         <Text style={[styles.headlineMedium, { color: colors.ink }]}>
           {title}
@@ -474,8 +474,8 @@ export function PageHeading({
         {subtitle ? (
           <Text
             style={[
-              styles.bodyMedium,
-              { color: colors.inkSecondary, marginTop: AppLayout.space8 },
+              styles.bodySmall,
+              { color: colors.inkSecondary, marginTop: 2 },
             ]}
           >
             {subtitle}
@@ -498,7 +498,7 @@ export function SectionHeader({
 }) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.rowCenter, { marginBottom: AppLayout.space12 }]}>
+    <View style={[styles.rowCenter, { marginBottom: 8 }]}>
       <View style={styles.flex}>
         <Text style={[styles.titleLarge, { color: colors.ink }]}>{title}</Text>
         {subtitle ? (
@@ -1214,13 +1214,13 @@ export const uiTextStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: AppLayout.space16,
-    paddingTop: AppLayout.space8,
+    paddingHorizontal: 12,
+    paddingTop: 6,
     alignItems: 'center',
   },
   scrollContentDesktop: {
-    paddingHorizontal: 28,
-    paddingTop: 20,
+    paddingHorizontal: 20,
+    paddingTop: 12,
   },
   constrained: {
     width: '100%',
@@ -1229,7 +1229,7 @@ const styles = StyleSheet.create({
   desktopColumns: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 24,
+    gap: 14,
   },
   desktopPrimaryCol: {
     flex: 1.55,
@@ -1237,19 +1237,19 @@ const styles = StyleSheet.create({
   },
   desktopSecondaryCol: {
     flex: 1,
-    minWidth: 320,
+    minWidth: 300,
   },
   kpiRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: AppLayout.space12,
+    gap: 6,
+    marginBottom: 8,
   },
   kpiTile: {
     flex: 1,
     borderRadius: AppLayout.miniCardRadius,
     borderWidth: 1,
-    paddingHorizontal: 9,
-    paddingVertical: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
     minWidth: 0,
   },
   kpiTopRow: {
@@ -1323,16 +1323,16 @@ const styles = StyleSheet.create({
   sessionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
+    gap: 8,
+    paddingVertical: 5,
     paddingHorizontal: 6,
   },
   sessionTimeBadge: {
-    minWidth: 74,
-    borderRadius: 12,
+    minWidth: 62,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1372,8 +1372,8 @@ const styles = StyleSheet.create({
   },
   focusPanel: {
     borderRadius: AppLayout.panelRadius,
-    padding: 15,
-    marginBottom: 10,
+    padding: 12,
+    marginBottom: 8,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1418,44 +1418,44 @@ const styles = StyleSheet.create({
   },
   displayTitle: {
     fontFamily: AppFonts.sans,
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '700',
-    letterSpacing: -0.75,
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: '800',
+    letterSpacing: -0.45,
   },
   headlineMedium: {
     fontFamily: AppFonts.sans,
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '700',
-    letterSpacing: -0.5,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '800',
+    letterSpacing: -0.35,
   },
   titleLarge: {
     fontFamily: AppFonts.sans,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
   },
   titleMedium: {
     fontFamily: AppFonts.sans,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
   },
   bodyLarge: {
-    fontFamily: AppFonts.sans,
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  bodyMedium: {
     fontFamily: AppFonts.sans,
     fontSize: 14,
     lineHeight: 20,
   },
+  bodyMedium: {
+    fontFamily: AppFonts.sans,
+    fontSize: 13,
+    lineHeight: 18,
+  },
   bodySmall: {
     fontFamily: AppFonts.sans,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11.5,
+    lineHeight: 15,
   },
   labelLarge: {
     fontFamily: AppFonts.sans,
@@ -1471,14 +1471,14 @@ const styles = StyleSheet.create({
   },
   paperCard: {
     borderRadius: AppLayout.radius,
-    padding: 14,
-    marginBottom: 10,
+    padding: 11,
+    marginBottom: 8,
   },
   paperCardLightShadow: {
     shadowColor: '#131229',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
     elevation: 2,
   },
   badge: {
@@ -1486,33 +1486,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     borderRadius: AppLayout.pillRadius,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   badgeText: {
     fontFamily: AppFonts.sans,
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontWeight: '700',
   },
   notice: {
     borderRadius: AppLayout.radius,
     borderWidth: 1,
-    padding: AppLayout.space16,
-    marginBottom: AppLayout.space12,
+    padding: 10,
+    marginBottom: 8,
   },
   button: {
     minHeight: AppLayout.fieldHeight,
     borderRadius: AppLayout.controlRadius,
-    paddingHorizontal: AppLayout.space16 + 2,
-    paddingVertical: AppLayout.space12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonCompact: {
-    minHeight: AppLayout.control,
-    paddingHorizontal: AppLayout.space12,
-    paddingVertical: AppLayout.space8,
+    minHeight: 36,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
   },
   textButton: {
     minHeight: 40,
@@ -1549,9 +1549,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   chip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    minHeight: 32,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',

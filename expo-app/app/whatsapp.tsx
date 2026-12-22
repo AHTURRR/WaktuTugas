@@ -98,14 +98,14 @@ export default function WhatsAppScreen() {
   return (
     <PageContent>
       <PageHeading
-        title="Pengingat tenggat"
-        subtitle="Terima pesan WhatsApp sekitar 24 jam sebelum tenggat tugas yang belum selesai."
+        title="Pengingat WhatsApp"
+        subtitle="Pesan otomatis H-1 sebelum tenggat."
       />
 
       {!canUseCloud ? (
         <Notice
-          title="Masuk dengan akun daring untuk menggunakan pengingat."
-          message="Pengingat WhatsApp terhubung ke Edge Function Supabase Cloud dan hanya tersedia pada akun daring."
+          title="Khusus akun daring"
+          message="Masuk akun untuk menghubungkan WhatsApp."
           tone="info"
         />
       ) : (

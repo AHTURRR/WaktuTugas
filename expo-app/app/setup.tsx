@@ -156,21 +156,21 @@ export default function QuickSetupScreen() {
       <Stack.Screen options={{ title: 'Mulai Cepat 30 Detik' }} />
       <PageContent>
         <FocusPanel
-          eyebrow={`LANGKAH ${step} DARI 3`}
+          eyebrow={`${step} / 3`}
           icon="calendar"
           title={
             step === 1
-              ? 'Kapan biasanya\nAnda luang belajar?'
+              ? 'Pilih waktu luang'
               : step === 2
-                ? 'Tugas terdekat\napa yang ada?'
-                : 'Siap susun jadwal\n14 hari Anda!'
+                ? 'Tugas terdekat'
+                : 'Siap susun jadwal'
           }
           description={
             step === 1
-              ? 'Pilih jam dan hari yang biasanya bisa Anda pakai untuk mengerjakan tugas.'
+              ? 'Hari & jam belajar mingguan.'
               : step === 2
-                ? 'Catat 1 tugas dulu agar mesin langsung membuatkan sesi fokus pertama Anda.'
-                : 'WaktuTugas akan menyimpan pengaturan ini dan langsung menyusun jadwal otomatis.'
+                ? 'Masukkan 1 tugas pertama.'
+                : 'Simpan & susun otomatis 14 hari.'
           }
           footer={
             <View style={{ flexDirection: 'row', gap: 6 }}>

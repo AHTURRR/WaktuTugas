@@ -532,10 +532,10 @@ export default function SessionScreen() {
         ) : (
           <>
             <FocusPanel
-              eyebrow="SESI BELAJAR"
+              eyebrow="SESI"
               icon="clock"
               title={task?.title ?? session.taskId}
-              description={`${dateLabel(session.startsAt)}\n${clockLabel(session.startsAt)} – ${clockLabel(session.endsAt)} WIB (${dur} menit)`}
+              description={`${dateLabel(session.startsAt)} · ${clockLabel(session.startsAt)}–${clockLabel(session.endsAt)} WIB (${dur}m)`}
               footer={
                 <StatusBadge
                   label={statusLabel(session.status)}
@@ -556,8 +556,7 @@ export default function SessionScreen() {
             {session.status === 'planned' ? (
               <PaperCard>
                 <SectionHeader
-                  title="Studio fokus & Pomodoro"
-                  subtitle="Atur irama fokus, suara ambient penenang, dan bel transisi istirahat."
+                  title="Fokus & Pomodoro"
                 />
                 <View
                   style={{

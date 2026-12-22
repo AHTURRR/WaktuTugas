@@ -323,11 +323,11 @@ export default function TasksScreen() {
       >
         <OfflineBanner />
         <PageHeading
-          title="Daftar tugas"
+          title="Tugas"
           subtitle={
             planner.isPending && allTasks.length === 0
-              ? 'Menyiapkan daftar untuk akun Anda.'
-              : `${allTasks.length - completedTotal} aktif · ${completedTotal} selesai · ${remainingMinutes} menit tersisa`
+              ? 'Memuat…'
+              : `${allTasks.length - completedTotal} aktif · ${completedTotal} selesai · ${remainingMinutes} mnt`
           }
           trailing={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
