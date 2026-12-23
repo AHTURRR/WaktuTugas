@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { DesignIcon } from './DesignIcon';
 import { StatusBadge } from './ui';
+import { FocusMode } from '../planner/models';
 import {
   MAX_NOTE_LENGTH,
   NOTE_BLOCK_META,
@@ -25,6 +26,12 @@ import {
   parseNoteBlocks,
   serializeNoteBlocks,
 } from '../planner/noteBlocks';
+import {
+  CopilotEstimate,
+  generateCopilotOutlineBlocks,
+  generateCopilotStrategyBlock,
+  suggestCopilotEstimate,
+} from '../planner/studyCopilot';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppFonts } from '../theme/tokens';
 
@@ -32,12 +39,20 @@ interface TaskNoteWorkspaceProps {
   value: string;
   onChangeText: (nextSerialized: string) => void;
   disabled?: boolean;
+  taskTitle?: string;
+  taskCourse?: string | null;
+  deadlineAt?: Date | null;
+  onApplyEstimate?: (estimate: CopilotEstimate) => void;
 }
 
 export function TaskNoteWorkspace({
   value,
   onChangeText,
   disabled = false,
+  taskTitle = '',
+  taskCourse = null,
+  deadlineAt = null,
+  onApplyEstimate,
 }: TaskNoteWorkspaceProps) {
   const { colors } = useAppTheme();
   const [blocks, setBlocks] = useState<NoteBlock[]>(() =>
@@ -117,6 +132,33 @@ export function TaskNoteWorkspace({
     commitBlocks(tpl.blocks());
   };
 
+  const handleCopilotOutline = () => {
+    if (disabled) return;
+    const generated = generateCopilotOutlineBlocks({
+      title: taskTitle,
+      course: taskCourse,
+    });
+    const nonEmpty = blocks.filter((b) => b.text.trim().length > 0);
+    commitBlocks(nonEmpty.length > 0 ? [...nonEmpty, ...generated] : generated);
+  };
+
+  const handleCopilotStrategy = () => {
+    if (disabled) return;
+    const strategy = generateCopilotStrategyBlock({ deadlineAt });
+    const nonEmpty = blocks.filter((b) => b.text.trim().length > 0);
+    commitBlocks([...nonEmpty, strategy]);
+  };
+
+  const handleCopilotEstimate = () => {
+    if (disabled || !onApplyEstimate) return;
+    const est = suggestCopilotEstimate({
+      title: taskTitle,
+      course: taskCourse,
+      currentNotes: value,
+    });
+    onApplyEstimate(est);
+  };
+
   const checklist = computeChecklistStats(blocks);
   const charCount = serializeNoteBlocks(blocks).length;
   const isEmpty = blocks.every((b) => b.text.trim().length === 0);
@@ -175,6 +217,89 @@ export function TaskNoteWorkspace({
           </Pressable>
         </View>
       </View>
+
+      {/* Compact Study Copilot Bar */}
+      {!disabled ? (
+        <View
+          style={[
+            styles.copilotBar,
+            {
+              backgroundColor: colors.primarySoft,
+            },
+          ]}
+        >
+          <Text style={[styles.copilotLabel, { color: colors.primary }]}>
+            Copilot
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.copilotChips}
+          >
+            <Pressable
+              onPress={handleCopilotOutline}
+              accessibilityRole="button"
+              accessibilityLabel="Buatkan outline dan checklist otomatis"
+              style={({ pressed }) => [
+                styles.copilotChip,
+                {
+                  backgroundColor: colors.primary,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <Text style={[styles.copilotChipText, { color: colors.onPrimary }]}>
+                + Outline
+              </Text>
+            </Pressable>
+            {onApplyEstimate ? (
+              <Pressable
+                onPress={handleCopilotEstimate}
+                accessibilityRole="button"
+                accessibilityLabel="Sarankan estimasi durasi realistis"
+                style={({ pressed }) => [
+                  styles.copilotChip,
+                  {
+                    backgroundColor: colors.accent,
+                    transform: [{ scale: pressed ? 0.94 : 1 }],
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <Text
+                  style={[styles.copilotChipText, { color: colors.onAccent }]}
+                >
+                  Estimasi
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={handleCopilotStrategy}
+              accessibilityRole="button"
+              accessibilityLabel="Tambahkan strategi belajar anti-SKS"
+              style={({ pressed }) => [
+                styles.copilotChip,
+                {
+                  backgroundColor: colors.surface,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <Text style={[styles.copilotChipText, { color: colors.ink }]}>
+                Strategi
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      ) : null}
 
       {rawMode ? (
         <TextInput
@@ -477,6 +602,35 @@ const styles = StyleSheet.create({
     fontFamily: AppFonts.sans,
     fontSize: 10.5,
     fontWeight: '700',
+  },
+  copilotBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 6,
+  },
+  copilotLabel: {
+    fontFamily: AppFonts.sans,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  copilotChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  copilotChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  copilotChipText: {
+    fontFamily: AppFonts.sans,
+    fontSize: 11,
+    fontWeight: '800',
   },
   rawInput: {
     borderWidth: 1,

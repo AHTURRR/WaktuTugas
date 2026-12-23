@@ -531,12 +531,24 @@ export default function TaskFormScreen() {
           </View>
         </PaperCard>
 
-        {/* Workspace Catatan & Checklist ala Notion + Tautan Referensi */}
+        {/* Workspace Catatan & Checklist ala Notion + Study Copilot + Tautan Referensi */}
         <PaperCard>
           <TaskNoteWorkspace
             value={notes}
             onChangeText={setNotes}
             disabled={locked}
+            taskTitle={title}
+            taskCourse={course}
+            deadlineAt={existingTask?.deadlineAt ?? defaultDeadline}
+            onApplyEstimate={(est) => {
+              setRemainingText(String(est.minutes));
+              setFocusMode(est.focusMode);
+              setTouched((prev) => ({ ...prev, remaining: true }));
+              showToast({
+                message: `Copilot: ~${est.minutes}m (${est.sessionPlan}). ${est.reason}`,
+                tone: 'success',
+              });
+            }}
           />
           <AppTextField
             label="Tautan referensi (opsional)"
