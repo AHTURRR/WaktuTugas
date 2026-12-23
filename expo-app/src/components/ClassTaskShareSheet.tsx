@@ -8,6 +8,15 @@ import {
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { Href, useRouter } from 'expo-router';
+import {
+  LiveClassBoard,
+  buildLiveClassUrl,
+  extractLiveClassCode,
+  fetchMyLiveClassBoards,
+  formatLiveClassWaMessage,
+  publishLiveClassBoard,
+} from '../data/classBoardApi';
 import {
   DEFAULT_CLASS_SHARE_BASE_URL,
   MAX_SHARED_CLASS_TASKS,
@@ -19,6 +28,8 @@ import {
 } from '../planner/classTaskShare';
 import { FocusMode, Task } from '../planner/models';
 import { dateTimeLabel } from '../planner/time';
+import { useAuth } from '../state/AuthContext';
+import { usePlanner } from '../state/PlannerContext';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppLayout } from '../theme/tokens';
 import { BottomSheet } from './BottomSheet';
@@ -97,6 +108,9 @@ export function ClassTaskShareSheet({
 }: ClassTaskShareSheetProps) {
   const { colors } = useAppTheme();
   const { showToast } = useToast();
+  const auth = useAuth();
+  const planner = usePlanner();
+  const router = useRouter();
 
   const [mode, setMode] = useState<ClassShareSheetMode>(initialMode);
   const [className, setClassName] = useState('');
@@ -108,6 +122,65 @@ export function ClassTaskShareSheet({
     () => new Set(),
   );
   const [importing, setImporting] = useState(false);
+  const [activeLiveBoard, setActiveLiveBoard] = useState<LiveClassBoard | null>(
+    null,
+  );
+  const [publishingLive, setPublishingLive] = useState(false);
+
+  const detectedLiveCode = useMemo(
+    () => extractLiveClassCode(rawImportInput),
+    [rawImportInput],
+  );
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    void fetchMyLiveClassBoards({ isDemoMode: planner.isDemoMode }).then(
+      (boards) => {
+        if (!active) return;
+        if (boards.length > 0) {
+          setActiveLiveBoard(boards[0]);
+          setClassName((prev) => prev || boards[0].className);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [visible, planner.isDemoMode]);
+
+  const handlePublishLiveBoard = async () => {
+    if (publishingLive || selectedShareTasks.length === 0) return;
+    setPublishingLive(true);
+    try {
+      const published = await publishLiveClassBoard({
+        existingCode: activeLiveBoard?.code ?? null,
+        className: className.trim() || 'Kelas Kuliah',
+        ownerName: auth.userName ?? null,
+        tasks: selectedShareTasks,
+        isDemoMode: planner.isDemoMode,
+      });
+      setActiveLiveBoard(published);
+      const url = buildLiveClassUrl(published.code, resolveShareBaseUrl());
+      await copyText(formatLiveClassWaMessage(published, url));
+      showToast({
+        message: activeLiveBoard
+          ? `Link Live ${published.code} diperbarui & pesan WA disalin!`
+          : `Link Live ${published.code} dibuat & pesan WA disalin!`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menerbitkan link live kelas.',
+        tone: 'danger',
+      });
+    } finally {
+      setPublishingLive(false);
+    }
+  };
 
   const shareableTasks = useMemo(
     () =>
@@ -412,11 +485,111 @@ export function ClassTaskShareSheet({
                 })}
               </ScrollView>
 
+              {/* Live Real-Time Class Link Card */}
+              <View
+                style={{
+                  borderRadius: AppLayout.controlRadius,
+                  padding: 12,
+                  backgroundColor: colors.primarySoft,
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                  }}
+                >
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.primary, fontWeight: '800' },
+                    ]}
+                  >
+                    {activeLiveBoard
+                      ? `Link Live Aktif · ${activeLiveBoard.code}`
+                      : 'Link Live Kelas (Real-Time)'}
+                  </Text>
+                  <StatusBadge
+                    label={
+                      activeLiveBoard
+                        ? `${activeLiveBoard.memberCount} gabung`
+                        : 'LIVE'
+                    }
+                    tone="success"
+                  />
+                </View>
+
+                {activeLiveBoard ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.ink, fontWeight: '600' },
+                    ]}
+                  >
+                    {buildLiveClassUrl(
+                      activeLiveBoard.code,
+                      resolveShareBaseUrl(),
+                    )}
+                  </Text>
+                ) : (
+                  <Text
+                    style={[
+                      uiTextStyles.bodySmall,
+                      { color: colors.inkSecondary },
+                    ]}
+                  >
+                    1 link pendek untuk 1 kelas. Saat tugas diperbarui, layar teman otomatis ikut update!
+                  </Text>
+                )}
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  <View style={{ flex: 1, minWidth: 140 }}>
+                    <AppButton
+                      label={
+                        publishingLive
+                          ? 'Menerbitkan…'
+                          : activeLiveBoard
+                            ? 'Perbarui Link Live'
+                            : 'Buat Link Live Kelas'
+                      }
+                      icon="upload"
+                      highlighted
+                      compact
+                      loading={publishingLive}
+                      disabled={
+                        publishingLive ||
+                        selectedShareTasks.length === 0 ||
+                        locked
+                      }
+                      onPress={() => void handlePublishLiveBoard()}
+                    />
+                  </View>
+                  {activeLiveBoard ? (
+                    <AppButton
+                      label="Buka"
+                      icon="link"
+                      secondary
+                      compact
+                      onPress={() => {
+                        onClose();
+                        router.push(`/kelas/${activeLiveBoard.code}` as Href);
+                      }}
+                    />
+                  ) : null}
+                </View>
+              </View>
+
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <AppButton
                     label="Salin Pesan WA"
                     icon="copy"
+                    secondary
+                    compact
                     disabled={!sharePack}
                     onPress={() => void handleCopyMessage()}
                   />
@@ -426,6 +599,7 @@ export function ClassTaskShareSheet({
                     label="Bagikan"
                     icon="upload"
                     secondary
+                    compact
                     disabled={!sharePack}
                     onPress={() => void handleNativeShare()}
                   />
@@ -434,7 +608,7 @@ export function ClassTaskShareSheet({
 
               <View style={{ alignItems: 'center' }}>
                 <AppTextButton
-                  label="Salin link impor saja"
+                  label="Salin link impor statis"
                   disabled={!sharePack}
                   onPress={() => void handleCopyLinkOnly()}
                 />
@@ -444,12 +618,42 @@ export function ClassTaskShareSheet({
         ) : (
           <View style={{ gap: AppLayout.space12 }}>
             <AppTextField
-              label="Tempel pesan WA, link, atau kode WT1:..."
+              label="Tempel link kelas (/kelas/KODE), kode kelas, atau WT1:..."
               value={rawImportInput}
               onChangeText={setRawImportInput}
-              placeholder="Tempel langsung pesan dari grup kelas atau kode WT1:..."
+              placeholder="Contoh: IF5B-4821 atau https://waktutugas.vercel.app/kelas/IF5B-4821"
               multiline
             />
+
+            {detectedLiveCode ? (
+              <View
+                style={{
+                  borderRadius: AppLayout.controlRadius,
+                  padding: 12,
+                  backgroundColor: colors.primarySoft,
+                  gap: 8,
+                }}
+              >
+                <Text
+                  style={[
+                    uiTextStyles.bodySmall,
+                    { color: colors.primary, fontWeight: '800' },
+                  ]}
+                >
+                  Link Kelas Live terdeteksi: {detectedLiveCode}
+                </Text>
+                <AppButton
+                  label={`Buka Kelas ${detectedLiveCode} (Live)`}
+                  icon="link"
+                  highlighted
+                  compact
+                  onPress={() => {
+                    onClose();
+                    router.push(`/kelas/${detectedLiveCode}` as Href);
+                  }}
+                />
+              </View>
+            ) : null}
 
             <View
               style={{

@@ -30,10 +30,13 @@ function RootNavigator() {
 
   useEffect(() => {
     if (auth.restoring) return;
-    const first = segments[0];
+    const first = segments[0] as string | undefined;
     const inAuthGate = first === 'login' || first === 'welcome';
     const isPublicPage =
-      first === 'privacy' || first === 'terms' || first === 'auth';
+      first === 'privacy' ||
+      first === 'terms' ||
+      first === 'auth' ||
+      first === 'kelas';
     if (!auth.signedIn && !inAuthGate && !isPublicPage) {
       router.replace('/welcome');
     } else if (auth.signedIn && inAuthGate) {
@@ -144,6 +147,7 @@ function RootNavigator() {
         <Stack.Screen name="schedule/try-prioritize" options={{ title: 'Coba prioritaskan tugas' }} />
         <Stack.Screen name="session/[id]" options={{ title: 'Detail sesi' }} />
         <Stack.Screen name="gallery" options={{ title: 'Galeri dokumentasi' }} />
+        <Stack.Screen name="kelas/[code]" options={{ title: 'Tugas Sekelas (Live)' }} />
         <Stack.Screen name="insights" options={{ title: 'Wawasan belajar' }} />
         <Stack.Screen name="setup" options={{ title: 'Mulai Cepat 30 Detik' }} />
         <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
