@@ -84,6 +84,14 @@ const QUICK_NAV_ITEMS: readonly SearchEntry[] = [
     route: '/gallery' as Href,
   },
   {
+    id: 'nav-wrapped',
+    group: 'Aksi',
+    title: 'Kartu Wrapped Mingguan',
+    subtitle: 'Unduh & bagikan progres belajar ke IG Story / WA',
+    icon: 'upload',
+    route: '/insights?wrapped=1' as Href,
+  },
+  {
     id: 'nav-insights',
     group: 'Aksi',
     title: 'Wawasan belajar',

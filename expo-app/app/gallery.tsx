@@ -16,6 +16,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { DesignIcon } from '../src/components/DesignIcon';
 import { PhotoLightboxModal } from '../src/components/PhotoLightboxModal';
+import { WeeklyWrappedModal } from '../src/components/WeeklyWrappedModal';
 import { useToast } from '../src/components/ToastProvider';
 import {
   AppButton,
@@ -59,6 +60,7 @@ export default function GalleryScreen() {
 
   // Quick upload modal from gallery
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
   const [chosenSessionId, setChosenSessionId] = useState<string>('');
   const [captionDraft, setCaptionDraft] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -221,28 +223,50 @@ export default function GalleryScreen() {
               </Text>
             </View>
 
-            <Pressable
-              onPress={() => setUploadModalOpen(true)}
-              disabled={offline}
-              accessibilityRole="button"
-              accessibilityLabel="Tambah foto dokumentasi"
-              style={({ pressed }) => [
-                styles.heroCta,
-                {
-                  backgroundColor: colors.accent,
-                  opacity: offline ? 0.5 : 1,
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                },
-                Platform.OS === 'web'
-                  ? ({ cursor: 'pointer' } as ViewStyle)
-                  : null,
-              ]}
-            >
-              <DesignIcon name="camera" size={15} color={colors.onAccent} />
-              <Text style={[styles.heroCtaText, { color: colors.onAccent }]}>
-                Foto
-              </Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={() => setWrappedOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Buka kartu Wrapped mingguan"
+                style={({ pressed }) => [
+                  styles.heroCta,
+                  {
+                    backgroundColor: 'rgba(19, 18, 41, 0.34)',
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon name="upload" size={14} color="#FFFFFF" />
+                <Text style={[styles.heroCtaText, { color: '#FFFFFF' }]}>
+                  Wrapped
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setUploadModalOpen(true)}
+                disabled={offline}
+                accessibilityRole="button"
+                accessibilityLabel="Tambah foto dokumentasi"
+                style={({ pressed }) => [
+                  styles.heroCta,
+                  {
+                    backgroundColor: colors.accent,
+                    opacity: offline ? 0.5 : 1,
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <DesignIcon name="camera" size={15} color={colors.onAccent} />
+                <Text style={[styles.heroCtaText, { color: colors.onAccent }]}>
+                  Foto
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
 
@@ -582,6 +606,10 @@ export default function GalleryScreen() {
           </View>
         </View>
       </Modal>
+      <WeeklyWrappedModal
+        visible={wrappedOpen}
+        onClose={() => setWrappedOpen(false)}
+      />
     </>
   );
 }

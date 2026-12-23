@@ -1,11 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { WeeklyWrappedModal } from '../src/components/WeeklyWrappedModal';
 import {
+  AppButton,
   EmptyState,
   FocusPanel,
   PageContent,
@@ -32,7 +35,16 @@ function calibrationMessage(factor: number): string {
 export default function StudyInsightsScreen() {
   const planner = usePlanner();
   const { colors } = useAppTheme();
+  const params = useLocalSearchParams<{ wrapped?: string | string[] }>();
+  const [wrappedOpen, setWrappedOpen] = useState(false);
   const report = planner.studyInsights;
+
+  useEffect(() => {
+    const raw = Array.isArray(params.wrapped)
+      ? params.wrapped[0]
+      : params.wrapped;
+    if (raw === '1') setWrappedOpen(true);
+  }, [params.wrapped]);
 
   const maxCourseMinutes =
     report.courseStats.length === 0
@@ -40,6 +52,7 @@ export default function StudyInsightsScreen() {
       : Math.max(1, ...report.courseStats.map((c) => c.focusMinutes));
 
   return (
+    <>
     <PageContent>
       <FocusPanel
         useBrandLogo
@@ -56,13 +69,29 @@ export default function StudyInsightsScreen() {
             : `${report.totalCompletedSessions} sesi · ${report.activeDaysLast14} hari aktif (14h)`
         }
         footer={
-          report.completionRatePercent !== null ? (
-            <StatusBadge
-              label={`Selesai ${report.completionRatePercent}%`}
-              tone={report.completionRatePercent >= 75 ? 'success' : 'info'}
-              icon="checkCircle"
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            {report.completionRatePercent !== null ? (
+              <StatusBadge
+                label={`Selesai ${report.completionRatePercent}%`}
+                tone={report.completionRatePercent >= 75 ? 'success' : 'info'}
+                icon="checkCircle"
+              />
+            ) : null}
+            <AppButton
+              label="Kartu Wrapped"
+              icon="upload"
+              highlighted
+              compact
+              onPress={() => setWrappedOpen(true)}
             />
-          ) : undefined
+          </View>
         }
       />
 
@@ -183,6 +212,11 @@ export default function StudyInsightsScreen() {
         </>
       )}
     </PageContent>
+    <WeeklyWrappedModal
+      visible={wrappedOpen}
+      onClose={() => setWrappedOpen(false)}
+    />
+    </>
   );
 }
 
