@@ -135,15 +135,19 @@ export function ClassTaskShareSheet({
   useEffect(() => {
     if (!visible) return;
     let active = true;
-    void fetchMyLiveClassBoards({ isDemoMode: planner.isDemoMode }).then(
-      (boards) => {
+    void fetchMyLiveClassBoards({ isDemoMode: planner.isDemoMode })
+      .then((boards) => {
         if (!active) return;
         if (boards.length > 0) {
           setActiveLiveBoard(boards[0]);
           setClassName((prev) => prev || boards[0].className);
+        } else {
+          setActiveLiveBoard(null);
         }
-      },
-    );
+      })
+      .catch(() => {
+        // Ignore transient class board fetch errors
+      });
     return () => {
       active = false;
     };
@@ -200,9 +204,9 @@ export function ClassTaskShareSheet({
   }, [visible, initialMode, initialImportCode, shareableTasks]);
 
   const decodedResult = useMemo(() => {
-    if (!rawImportInput.trim()) return null;
+    if (!rawImportInput.trim() || detectedLiveCode) return null;
     return decodeClassTaskInput(rawImportInput);
-  }, [rawImportInput]);
+  }, [rawImportInput, detectedLiveCode]);
 
   const duplicateIndices = useMemo(() => {
     if (!decodedResult || !decodedResult.ok) return new Set<number>();

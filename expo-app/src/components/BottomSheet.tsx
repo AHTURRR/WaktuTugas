@@ -6,6 +6,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -32,6 +33,20 @@ export function BottomSheet({
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(320)).current;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web" || typeof window === "undefined") {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (visible) {
@@ -80,7 +95,7 @@ export function BottomSheet({
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -119,6 +134,7 @@ export function BottomSheet({
             </View>
             <Pressable
               onPress={onClose}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Tutup"
               style={[
@@ -132,7 +148,13 @@ export function BottomSheet({
               <DesignIcon name="x" size={18} color={colors.inkSecondary} />
             </Pressable>
           </View>
-          {children}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {children}
+          </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -149,6 +171,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: "100%",
     maxWidth: 580,
+    maxHeight: "90%",
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     borderWidth: 1,

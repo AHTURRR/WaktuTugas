@@ -272,62 +272,66 @@ export function morningBriefHandler(
       };
 
       for (const user of recipients) {
-        const needEmail =
-          Boolean(user.email_enabled && user.email && sendEmail) &&
-          !sentSet.has(`${user.user_id}|email`);
-        const needWa =
-          Boolean(user.whatsapp_enabled && user.phone && sendWhatsApp) &&
-          !sentSet.has(`${user.user_id}|whatsapp`);
+        try {
+          const needEmail =
+            Boolean(user.email_enabled && user.email && sendEmail) &&
+            !sentSet.has(`${user.user_id}|email`);
+          const needWa =
+            Boolean(user.whatsapp_enabled && user.phone && sendWhatsApp) &&
+            !sentSet.has(`${user.user_id}|whatsapp`);
 
-        if (!needEmail && !needWa) {
-          stats.skipped += 1;
-          continue;
-        }
-
-        const [openTasks, todaySessions, latestHandoffNote] = await Promise.all([
-          backend.listOpenTasks(user.user_id),
-          backend.listTodayPlannedSessions(user.user_id, startIso, endIso),
-          backend.getLatestHandoffNote(user.user_id),
-        ]);
-
-        if (openTasks.length === 0 && todaySessions.length === 0) {
-          stats.skipped += 1;
-          continue;
-        }
-
-        const brief = buildMorningBriefContent({
-          now,
-          todaySessions,
-          openTasks,
-          latestHandoffNote,
-        });
-
-        if (needEmail) {
-          const outcome = await sendEmail(
-            user.email,
-            brief.emailPayload,
-            `wt-brief-email-${user.user_id}-${briefDate}`,
-          );
-          if (outcome === "accepted") {
-            await backend.recordDelivery(user.user_id, briefDate, "email", "accepted");
-            stats.emailSent += 1;
-          } else {
-            stats.failed += 1;
+          if (!needEmail && !needWa) {
+            stats.skipped += 1;
+            continue;
           }
-        }
 
-        if (needWa) {
-          const outcome = await sendWhatsApp(
-            user.phone,
-            brief.whatsappText,
-            `wt-brief-wa-${user.user_id}-${briefDate}`,
-          );
-          if (outcome === "accepted") {
-            await backend.recordDelivery(user.user_id, briefDate, "whatsapp", "accepted");
-            stats.whatsappSent += 1;
-          } else {
-            stats.failed += 1;
+          const [openTasks, todaySessions, latestHandoffNote] = await Promise.all([
+            backend.listOpenTasks(user.user_id),
+            backend.listTodayPlannedSessions(user.user_id, startIso, endIso),
+            backend.getLatestHandoffNote(user.user_id),
+          ]);
+
+          if (openTasks.length === 0 && todaySessions.length === 0) {
+            stats.skipped += 1;
+            continue;
           }
+
+          const brief = buildMorningBriefContent({
+            now,
+            todaySessions,
+            openTasks,
+            latestHandoffNote,
+          });
+
+          if (needEmail) {
+            const outcome = await sendEmail(
+              user.email,
+              brief.emailPayload,
+              `wt-brief-email-${user.user_id}-${briefDate}`,
+            );
+            if (outcome === "accepted") {
+              await backend.recordDelivery(user.user_id, briefDate, "email", "accepted");
+              stats.emailSent += 1;
+            } else {
+              stats.failed += 1;
+            }
+          }
+
+          if (needWa) {
+            const outcome = await sendWhatsApp(
+              user.phone,
+              brief.whatsappText,
+              `wt-brief-wa-${user.user_id}-${briefDate}`,
+            );
+            if (outcome === "accepted") {
+              await backend.recordDelivery(user.user_id, briefDate, "whatsapp", "accepted");
+              stats.whatsappSent += 1;
+            } else {
+              stats.failed += 1;
+            }
+          }
+        } catch {
+          stats.failed += 1;
         }
       }
 

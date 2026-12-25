@@ -89,6 +89,17 @@ function extractTimeWib(text: string): { hour: number; minute: number; found: bo
   return { hour: 23, minute: 59, found: false };
 }
 
+function isValidWibCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const probe = wibDateToUtc(year, month, day, 12, 0);
+  const parts = toWibParts(probe);
+  return parts.year === year && parts.month === month && parts.day === day;
+}
+
 function extractDeadlineUtc(
   text: string,
   now: Date,
@@ -103,7 +114,7 @@ function extractDeadlineUtc(
     const y = Number(isoMatch[1]);
     const mo = Number(isoMatch[2]);
     const d = Number(isoMatch[3]);
-    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+    if (isValidWibCalendarDate(y, mo, d)) {
       return {
         deadlineAt: wibDateToUtc(y, mo, d, hour, minute),
         foundDate: true,
@@ -122,17 +133,21 @@ function extractDeadlineUtc(
     const day = Number(namedMatch[1]);
     const month = MONTHS_ID_MAP[namedMatch[2].toLowerCase()];
     let year = namedMatch[3] ? Number(namedMatch[3]) : nowParts.year;
-    if (!namedMatch[3]) {
-      const candidate = wibDateToUtc(year, month, day, hour, minute);
-      // If date already passed by more than 30 days, roll over to next year
-      if (candidate.getTime() < now.getTime() - 30 * 24 * 60 * 60 * 1000) {
-        year += 1;
+    if (isValidWibCalendarDate(year, month, day)) {
+      if (!namedMatch[3]) {
+        const candidate = wibDateToUtc(year, month, day, hour, minute);
+        // If date already passed by more than 30 days, roll over to next year
+        if (candidate.getTime() < now.getTime() - 30 * 24 * 60 * 60 * 1000) {
+          year += 1;
+        }
+      }
+      if (isValidWibCalendarDate(year, month, day)) {
+        return {
+          deadlineAt: wibDateToUtc(year, month, day, hour, minute),
+          foundDate: true,
+        };
       }
     }
-    return {
-      deadlineAt: wibDateToUtc(year, month, day, hour, minute),
-      foundDate: true,
-    };
   }
 
   // 3. DD/MM[/YYYY] or DD-MM[-YYYY]
@@ -141,17 +156,19 @@ function extractDeadlineUtc(
     const day = Number(slashMatch[1]);
     const month = Number(slashMatch[2]);
     let year = slashMatch[3] ? Number(slashMatch[3]) : nowParts.year;
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+    if (isValidWibCalendarDate(year, month, day)) {
       if (!slashMatch[3]) {
         const candidate = wibDateToUtc(year, month, day, hour, minute);
         if (candidate.getTime() < now.getTime() - 30 * 24 * 60 * 60 * 1000) {
           year += 1;
         }
       }
-      return {
-        deadlineAt: wibDateToUtc(year, month, day, hour, minute),
-        foundDate: true,
-      };
+      if (isValidWibCalendarDate(year, month, day)) {
+        return {
+          deadlineAt: wibDateToUtc(year, month, day, hour, minute),
+          foundDate: true,
+        };
+      }
     }
   }
 
@@ -372,12 +389,19 @@ export function parseAnnouncementTasks(
 
   const globalCourse = extractCourse(trimmed);
   const globalUrl = extractUrl(trimmed);
+  const globalDeadline = extractDeadlineUtc(trimmed, now);
   const segments = splitIntoSegments(trimmed);
 
   return segments.map((segment, index) => {
     const course = extractCourse(segment) ?? globalCourse;
     const url = extractUrl(segment) ?? globalUrl;
-    const { deadlineAt, foundDate } = extractDeadlineUtc(segment, now);
+    const segDeadline = extractDeadlineUtc(segment, now);
+    const deadlineAt = segDeadline.foundDate
+      ? segDeadline.deadlineAt
+      : globalDeadline.foundDate
+        ? globalDeadline.deadlineAt
+        : segDeadline.deadlineAt;
+    const foundDate = segDeadline.foundDate || globalDeadline.foundDate;
     const { estimatedMinutes, focusMode } = estimateEffort(segment);
     const title = cleanTaskTitle(segment, course);
 

@@ -99,7 +99,6 @@ function MobileBottomBar({ state, descriptors }: DockTabBarProps) {
             {
               color: isFocused ? colors.accent : colors.onNav,
               fontWeight: isFocused ? '700' : '500',
-              opacity: isFocused ? 1 : 0.78,
             },
           ]}
         >
@@ -208,10 +207,10 @@ function DesktopWebSidebar({
           Platform.OS === 'web'
             ? ({
                 cursor: 'pointer',
-                backgroundImage: `linear-gradient(135deg, ${colors.gradientStart} 0%, ${colors.gradientMid} 65%, ${colors.gradientEnd} 100%)`,
+                backgroundImage: `linear-gradient(135deg, ${colors.primaryPressed} 0%, ${colors.primary} 100%)`,
                 boxShadow: isDark
-                  ? '0 4px 16px rgba(56, 189, 248, 0.20)'
-                  : '0 4px 14px rgba(11, 94, 215, 0.25)',
+                  ? '0 4px 16px rgba(86, 99, 255, 0.28)'
+                  : '0 4px 14px rgba(59, 73, 255, 0.25)',
               } as unknown as ViewStyle)
             : null,
         ]}

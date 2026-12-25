@@ -458,12 +458,15 @@ export default function AccountScreen() {
           compact
           loading={planner.isPending}
           onPress={async () => {
-            await planner.fetchSnapshot();
+            const ok = await planner.fetchSnapshot();
+            const stillOffline = planner.isOfflineNow();
             showToast({
-              message: planner.isOfflineSnapshot
+              message: stillOffline
                 ? 'Masih luring — membaca dari cache lokal'
-                : 'Data berhasil disinkronkan',
-              tone: planner.isOfflineSnapshot ? 'warning' : 'success',
+                : ok
+                  ? 'Data berhasil disinkronkan'
+                  : 'Gagal menyinkronkan data. Coba lagi.',
+              tone: stillOffline ? 'warning' : ok ? 'success' : 'danger',
             });
           }}
         />

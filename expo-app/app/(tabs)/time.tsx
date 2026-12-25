@@ -704,11 +704,14 @@ export default function TimeScreen() {
             flex: 1,
             backgroundColor: 'rgba(16,24,38,0.54)',
             justifyContent: 'center',
+            alignItems: 'center',
             padding: AppLayout.page,
           }}
         >
           <View
             style={{
+              width: '100%',
+              maxWidth: 440,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,
@@ -786,11 +789,14 @@ export default function TimeScreen() {
             flex: 1,
             backgroundColor: 'rgba(16,24,38,0.54)',
             justifyContent: 'center',
+            alignItems: 'center',
             padding: AppLayout.page,
           }}
         >
           <View
             style={{
+              width: '100%',
+              maxWidth: 440,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,

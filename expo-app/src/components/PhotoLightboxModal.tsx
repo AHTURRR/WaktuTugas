@@ -49,6 +49,20 @@ export function PhotoLightboxModal({
     setCaptionDraft(photo?.caption ?? '');
   }, [photo?.id, photo?.caption]);
 
+  useEffect(() => {
+    if (!photo || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [photo, onClose]);
+
   if (!photo) return null;
 
   const handleSave = async () => {
@@ -57,6 +71,8 @@ export function PhotoLightboxModal({
     try {
       await onSaveCaption(photo, captionDraft);
       setEditing(false);
+    } catch {
+      // Caller handles user-facing error toast
     } finally {
       setBusy(false);
     }
@@ -69,6 +85,8 @@ export function PhotoLightboxModal({
       await onDelete(photo);
       setConfirmDelete(false);
       onClose();
+    } catch {
+      // Caller handles user-facing error toast
     } finally {
       setBusy(false);
     }
@@ -397,6 +415,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },

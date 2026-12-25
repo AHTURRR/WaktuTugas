@@ -120,6 +120,14 @@ export function sanitizeCaption(raw: string): string {
   return raw.trim().slice(0, MAX_CAPTION_LENGTH);
 }
 
+const ALLOWED_PHOTO_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]);
+
 export function validatePhotoForUpload(photo: PickedPhoto): string | null {
   if (!photo.bytes || photo.bytes.byteLength === 0) {
     return 'File foto kosong.';
@@ -127,8 +135,8 @@ export function validatePhotoForUpload(photo: PickedPhoto): string | null {
   if (photo.bytes.byteLength > MAX_PHOTO_BYTES) {
     return 'Ukuran foto maksimal 5 MB.';
   }
-  if (!photo.mimeType.startsWith('image/')) {
-    return 'File harus berupa gambar (JPG, PNG, atau WebP).';
+  if (!ALLOWED_PHOTO_MIMES.has(photo.mimeType.toLowerCase())) {
+    return 'File harus berupa gambar JPG, PNG, WebP, atau HEIC.';
   }
   return null;
 }
@@ -175,7 +183,8 @@ export async function listSessionPhotos(options: {
     .select(
       'id, session_id, task_id, task_title, session_starts_at, storage_path, caption, created_at',
     )
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(200);
 
   if (options.sessionId) {
     query = query.eq('session_id', options.sessionId);
@@ -297,7 +306,11 @@ export async function uploadSessionPhoto(
 
   if (insertError || !inserted) {
     // Cleanup orphan uploaded file if DB insert failed
-    await client.storage.from(SESSION_DOCS_BUCKET).remove([storagePath]);
+    try {
+      await client.storage.from(SESSION_DOCS_BUCKET).remove([storagePath]);
+    } catch {
+      // Preserve original insert error
+    }
     throw new Error(
       insertError?.message || 'Gagal menyimpan metadata dokumentasi.',
     );

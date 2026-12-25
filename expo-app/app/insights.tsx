@@ -1,11 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { WeeklyWrappedModal } from '../src/components/WeeklyWrappedModal';
 import {
   AppButton,
@@ -34,7 +29,8 @@ function calibrationMessage(factor: number): string {
 
 export default function StudyInsightsScreen() {
   const planner = usePlanner();
-  const { colors } = useAppTheme();
+  const router = useRouter();
+  const { colors, isDark } = useAppTheme();
   const params = useLocalSearchParams<{ wrapped?: string | string[] }>();
   const [wrappedOpen, setWrappedOpen] = useState(false);
   const report = planner.studyInsights;
@@ -43,8 +39,11 @@ export default function StudyInsightsScreen() {
     const raw = Array.isArray(params.wrapped)
       ? params.wrapped[0]
       : params.wrapped;
-    if (raw === '1') setWrappedOpen(true);
-  }, [params.wrapped]);
+    if (raw === '1') {
+      setWrappedOpen(true);
+      router.setParams({ wrapped: undefined });
+    }
+  }, [params.wrapped, router]);
 
   const maxCourseMinutes =
     report.courseStats.length === 0
@@ -120,7 +119,7 @@ export default function StudyInsightsScreen() {
               <MetricTile
                 label="Hari aktif (14 hr)"
                 value={String(report.activeDaysLast14)}
-                color={colors.primary}
+                color={isDark ? colors.onPrimarySoft : colors.primary}
               />
             </View>
           </PaperCard>
@@ -229,16 +228,19 @@ function AnimatedBar({
   color: string;
   trackColor: string;
 }) {
-  const progress = useSharedValue(0);
+  const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    progress.value = withTiming(Math.max(0.04, Math.min(1, ratio)), {
+    Animated.timing(progress, {
+      toValue: Math.max(0.04, Math.min(1, ratio)),
       duration: 420,
-    });
+      useNativeDriver: false,
+    }).start();
   }, [progress, ratio]);
 
-  const fillStyle = useAnimatedStyle(() => ({
-    width: `${Math.round(progress.value * 100)}%`,
-  }));
+  const width = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
 
   return (
     <View
@@ -250,14 +252,12 @@ function AnimatedBar({
       }}
     >
       <Animated.View
-        style={[
-          {
-            height: '100%',
-            backgroundColor: color,
-            borderRadius: 999,
-          },
-          fillStyle,
-        ]}
+        style={{
+          height: '100%',
+          backgroundColor: color,
+          borderRadius: 999,
+          width,
+        }}
       />
     </View>
   );

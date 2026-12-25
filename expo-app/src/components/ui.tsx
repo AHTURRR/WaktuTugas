@@ -223,21 +223,26 @@ export function SessionListRow({
   subtitle?: string;
   statusText: string;
   statusTone?: StatusTone;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
   const { colors } = useAppTheme();
+  const interactive = Boolean(onPress);
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!interactive}
+      accessibilityRole={interactive ? 'button' : undefined}
       accessibilityLabel={`${title}, ${startClock}, ${statusText}`}
       style={({ pressed }) => [
         styles.sessionRow,
         {
-          backgroundColor: pressed ? colors.surfaceMuted : 'transparent',
+          backgroundColor:
+            interactive && pressed ? colors.surfaceMuted : 'transparent',
           borderRadius: 14,
         },
-        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+        Platform.OS === 'web' && interactive
+          ? ({ cursor: 'pointer' } as ViewStyle)
+          : null,
       ]}
     >
       <View
@@ -466,8 +471,13 @@ export function PageHeading({
 }) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.rowStart, { marginBottom: 10 }]}>
-      <View style={styles.flex}>
+    <View
+      style={[
+        styles.rowStart,
+        { marginBottom: 10, flexWrap: 'wrap', gap: AppLayout.space8 },
+      ]}
+    >
+      <View style={[styles.flex, { minWidth: 160 }]}>
         <Text style={[styles.headlineMedium, { color: colors.ink }]}>
           {title}
         </Text>
@@ -482,7 +492,7 @@ export function PageHeading({
           </Text>
         ) : null}
       </View>
-      {trailing ? <View style={{ marginLeft: AppLayout.space8 }}>{trailing}</View> : null}
+      {trailing ? <View style={{ flexShrink: 0 }}>{trailing}</View> : null}
     </View>
   );
 }
@@ -781,9 +791,10 @@ export function AppTextButton({
   color?: string;
   icon?: DesignIconName;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const isDisabled = disabled || !onPress;
-  const fg = isDisabled ? colors.inkMuted : (color ?? colors.primary);
+  const defaultFg = isDark ? colors.onPrimarySoft : colors.primary;
+  const fg = isDisabled ? colors.inkMuted : (color ?? defaultFg);
   return (
     <Pressable
       disabled={isDisabled}

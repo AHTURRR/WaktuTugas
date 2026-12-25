@@ -64,10 +64,33 @@ export function SmartImportModal({
     {},
   );
   const [saving, setSaving] = useState(false);
+  const [anchoredNow, setAnchoredNow] = useState<Date>(() => now);
+
+  useEffect(() => {
+    if (visible) {
+      setAnchoredNow(now);
+    }
+    // Anchor clock once per modal open so parent ticks do not reset selections
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, saving, onClose]);
 
   const parsedTasks = useMemo<ParsedAnnouncementTask[]>(
-    () => parseAnnouncementTasks(rawText, now),
-    [rawText, now],
+    () => parseAnnouncementTasks(rawText, anchoredNow),
+    [rawText, anchoredNow],
   );
 
   // Auto-select all parsed tasks whenever text changes
@@ -157,7 +180,20 @@ export function SmartImportModal({
         setTitleOverrides({});
         setOcrNote(null);
         onClose();
+      } else {
+        showToast({
+          message: 'Tidak ada tugas yang tersimpan. Periksa koneksi lalu coba lagi.',
+          tone: 'danger',
+        });
       }
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan tugas hasil impor.',
+        tone: 'danger',
+      });
     } finally {
       setSaving(false);
     }
@@ -488,6 +524,26 @@ export function SmartImportModal({
                     </View>
                   );
                 })}
+              </View>
+            ) : rawText.trim().length > 0 ? (
+              <View
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  backgroundColor: colors.surfaceMuted,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: AppFonts.sans,
+                    fontSize: 12,
+                    color: colors.inkSecondary,
+                  }}
+                >
+                  Belum ada tugas yang terdeteksi dari teks ini. Tambahkan judul
+                  tugas atau tanggal tenggat (mis. "Tugas Basis Data deadline
+                  besok 23:59").
+                </Text>
               </View>
             ) : null}
           </ScrollView>

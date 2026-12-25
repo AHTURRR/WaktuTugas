@@ -9,16 +9,51 @@ const INITIAL_WEB_HREF =
     ? window.location.href
     : null;
 
+function isPrivateOrLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  const m172 = h.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (m172) {
+    const second = Number(m172[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
+
 function isAllowedAppRedirect(raw: string): boolean {
   const trimmed = raw.trim();
-  return trimmed.startsWith('exp://') || trimmed.startsWith('waktutugas://');
+  if (!trimmed || trimmed.length > 256 || trimmed.includes('#')) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return false;
+    if (parsed.protocol === 'waktutugas:') {
+      return (
+        (parsed.hostname === 'auth' && parsed.pathname === '/callback') ||
+        parsed.pathname === '//auth/callback' ||
+        parsed.hostname === ''
+      );
+    }
+    if (parsed.protocol === 'exp:') {
+      return (
+        isPrivateOrLoopbackHost(parsed.hostname) &&
+        (parsed.pathname === '' ||
+          parsed.pathname === '/' ||
+          parsed.pathname.startsWith('/--/'))
+      );
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 function buildTargetDeepLink(): string | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const href = INITIAL_WEB_HREF || window.location.href;
   const url = new URL(href);
-  const appRedirect = url.searchParams.get('app_redirect');
+  const appRedirect = url.searchParams.get('app_redirect')?.trim();
   if (!appRedirect || !isAllowedAppRedirect(appRedirect)) return null;
 
   // Forward OAuth query params (e.g. ?code=...) except app_redirect, plus #hash tokens
@@ -29,8 +64,9 @@ function buildTargetDeepLink(): string | null {
     }
   });
   const queryStr = forwardedParams.toString();
-  const separator = appRedirect.includes('?') ? '&' : '?';
-  const withQuery = queryStr ? `${appRedirect}${separator}${queryStr}` : appRedirect;
+  const baseNoHash = appRedirect.split('#')[0];
+  const separator = baseNoHash.includes('?') ? '&' : '?';
+  const withQuery = queryStr ? `${baseNoHash}${separator}${queryStr}` : baseNoHash;
   const hash = url.hash || window.location.hash || '';
   return `${withQuery}${hash}`;
 }

@@ -236,6 +236,8 @@ function parseDateTimeToUtc(prop: IcsProp): {
   };
 }
 
+const MAX_ICS_SEGMENT_DAYS = 31;
+
 function splitToWibSegments(
   startUtc: Date,
   endUtc: Date,
@@ -243,8 +245,10 @@ function splitToWibSegments(
 ): IcsImportedSegment[] {
   const segments: IcsImportedSegment[] = [];
   let cursor = startUtc;
+  let days = 0;
 
-  while (cursor.getTime() < endUtc.getTime()) {
+  while (cursor.getTime() < endUtc.getTime() && days < MAX_ICS_SEGMENT_DAYS) {
+    days++;
     const cp = toWibParts(cursor);
     const nextMidnight = wibDateToUtc(cp.year, cp.month, cp.day + 1, 0, 0, 0);
     const segmentEnd =
@@ -381,7 +385,19 @@ export function parseIcsCalendar(
       let dtEnd: IcsProp | null = null;
       let hasRecurrence = false;
 
+      let nestedDepth = 0;
       for (const evLine of currentEventLines) {
+        const upperLine = evLine.trim().toUpperCase();
+        if (upperLine.startsWith('BEGIN:')) {
+          nestedDepth++;
+          continue;
+        }
+        if (upperLine.startsWith('END:')) {
+          if (nestedDepth > 0) nestedDepth--;
+          continue;
+        }
+        if (nestedDepth > 0) continue;
+
         const prop = parseProperty(evLine);
         if (!prop) continue;
         switch (prop.name) {

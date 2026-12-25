@@ -61,6 +61,12 @@ describe('sessionDocumentationApi', () => {
     expect(
       validatePhotoForUpload(makeSamplePhoto({ mimeType: 'application/pdf' })),
     ).toContain('gambar');
+    expect(
+      validatePhotoForUpload(makeSamplePhoto({ mimeType: 'image/svg+xml' })),
+    ).toContain('gambar');
+    expect(
+      validatePhotoForUpload(makeSamplePhoto({ mimeType: 'image/gif' })),
+    ).toContain('gambar');
 
     expect(validatePhotoForUpload(makeSamplePhoto())).toBeNull();
   });

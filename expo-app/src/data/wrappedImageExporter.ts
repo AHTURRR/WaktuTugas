@@ -76,27 +76,48 @@ function loadImageCrossOrigin(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/**
- * Generates and downloads a crisp 1080x1920 (9:16 IG Story / WA Status) PNG
- * directly in the browser without external libraries.
- */
-export async function downloadWrappedStoryPngWeb(options: {
-  stats: WeeklyWrappedStats;
-  theme: WrappedThemeId;
-  photoUrls?: readonly string[];
-}): Promise<boolean> {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') {
-    return false;
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const candidate = `${current} ${words[i]}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+      if (lines.length === maxLines - 1) {
+        const rest = words.slice(i).join(' ');
+        current =
+          ctx.measureText(rest).width <= maxWidth
+            ? rest
+            : `${rest.slice(0, 42).trimEnd()}…`;
+        break;
+      }
+    }
   }
+  lines.push(current);
+  return lines.slice(0, maxLines);
+}
 
+async function renderWrappedCanvas(
+  ctx: CanvasRenderingContext2D,
+  options: {
+    stats: WeeklyWrappedStats;
+    theme: WrappedThemeId;
+    photoUrls?: readonly string[];
+  },
+  includePhotos: boolean,
+): Promise<void> {
   const W = 1080;
   const H = 1920;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-
   const p = PALETTES[options.theme];
   const { stats } = options;
 
@@ -124,7 +145,7 @@ export async function downloadWrappedStoryPngWeb(options: {
   // Date range & user
   ctx.fillStyle = p.inkSub;
   ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(`${stats.userName} · ${stats.rangeLabel}`, 84, 272);
+  ctx.fillText(`${stats.userName} · ${stats.rangeLabel}`, 84, 272, W - 168);
 
   // Main Hero Metric
   ctx.fillStyle = p.inkSub;
@@ -133,20 +154,23 @@ export async function downloadWrappedStoryPngWeb(options: {
 
   ctx.fillStyle = p.ink;
   ctx.font = '800 132px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(stats.focusDurationLabel, 84, 556);
+  ctx.fillText(stats.focusDurationLabel, 84, 556, W - 168);
 
   // Persona Card
   ctx.fillStyle = p.cardBg;
-  drawRoundRect(ctx, 84, 628, W - 168, 220, 40);
+  drawRoundRect(ctx, 84, 628, W - 168, 224, 40);
   ctx.fill();
 
   ctx.fillStyle = '#FFD426';
   ctx.font = '800 44px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(stats.personaTitle, 132, 712);
+  ctx.fillText(stats.personaTitle, 132, 706, W - 264);
 
   ctx.fillStyle = 'rgba(255,255,255,0.86)';
   ctx.font = '500 30px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(stats.personaTagline.slice(0, 48), 132, 774);
+  const taglineLines = wrapLines(ctx, stats.personaTagline, W - 264, 2);
+  taglineLines.forEach((line, i) => {
+    ctx.fillText(line, 132, 764 + i * 40, W - 264);
+  });
 
   // 3 KPI Tiles
   const tileW = (W - 168 - 40) / 3;
@@ -164,11 +188,11 @@ export async function downloadWrappedStoryPngWeb(options: {
 
     ctx.fillStyle = p.ink;
     ctx.font = '800 68px "IBM Plex Mono", monospace';
-    ctx.fillText(k.val, tx + 34, 1002);
+    ctx.fillText(k.val, tx + 34, 1002, tileW - 68);
 
     ctx.fillStyle = p.inkSub;
     ctx.font = '600 26px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(k.label, tx + 34, 1064);
+    ctx.fillText(k.label, tx + 34, 1064, tileW - 68);
   });
 
   // Top Course pill if present
@@ -181,36 +205,38 @@ export async function downloadWrappedStoryPngWeb(options: {
     ctx.fillText('MATA KULIAH UTAMA', 124, 1196);
     ctx.fillStyle = p.ink;
     ctx.font = '800 34px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(stats.topCourse.slice(0, 36), 124, 1238);
+    ctx.fillText(stats.topCourse, 124, 1238, W - 248);
   }
 
   // Optional mini documentation photo collage (up to 3 photos)
-  const urls = (options.photoUrls ?? []).filter(Boolean).slice(0, 3);
-  if (urls.length > 0) {
-    const loaded = (await Promise.all(urls.map(loadImageCrossOrigin))).filter(
-      (img): img is HTMLImageElement => img !== null,
-    );
-    if (loaded.length > 0) {
-      const thumbSize = 276;
-      const gap = 24;
-      const startY = stats.topCourse ? 1316 : 1196;
-      loaded.forEach((img, i) => {
-        const x = 84 + i * (thumbSize + gap);
-        ctx.save();
-        drawRoundRect(ctx, x, startY, thumbSize, thumbSize, 30);
-        ctx.clip();
-        const scale = Math.max(thumbSize / img.width, thumbSize / img.height);
-        const dw = img.width * scale;
-        const dh = img.height * scale;
-        ctx.drawImage(
-          img,
-          x + (thumbSize - dw) / 2,
-          startY + (thumbSize - dh) / 2,
-          dw,
-          dh,
-        );
-        ctx.restore();
-      });
+  if (includePhotos) {
+    const urls = (options.photoUrls ?? []).filter(Boolean).slice(0, 3);
+    if (urls.length > 0) {
+      const loaded = (await Promise.all(urls.map(loadImageCrossOrigin))).filter(
+        (img): img is HTMLImageElement => img !== null,
+      );
+      if (loaded.length > 0) {
+        const thumbSize = 276;
+        const gap = 24;
+        const startY = stats.topCourse ? 1316 : 1196;
+        loaded.forEach((img, i) => {
+          const x = 84 + i * (thumbSize + gap);
+          ctx.save();
+          drawRoundRect(ctx, x, startY, thumbSize, thumbSize, 30);
+          ctx.clip();
+          const scale = Math.max(thumbSize / img.width, thumbSize / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(
+            img,
+            x + (thumbSize - dw) / 2,
+            startY + (thumbSize - dh) / 2,
+            dw,
+            dh,
+          );
+          ctx.restore();
+        });
+      }
     }
   }
 
@@ -222,8 +248,41 @@ export async function downloadWrappedStoryPngWeb(options: {
   ctx.fillStyle = p.inkSub;
   ctx.font = '600 28px "IBM Plex Mono", monospace';
   ctx.fillText('waktutugas.vercel.app', 84, H - 74);
+}
 
-  const dataUrl = canvas.toDataURL('image/png');
+/**
+ * Generates and downloads a crisp 1080x1920 (9:16 IG Story / WA Status) PNG
+ * directly in the browser without external libraries.
+ */
+export async function downloadWrappedStoryPngWeb(options: {
+  stats: WeeklyWrappedStats;
+  theme: WrappedThemeId;
+  photoUrls?: readonly string[];
+}): Promise<boolean> {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') {
+    return false;
+  }
+
+  const W = 1080;
+  const H = 1920;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+
+  await renderWrappedCanvas(ctx, options, true);
+
+  let dataUrl: string;
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+  } catch {
+    // Cross-origin image tainted canvas — safely redraw without photos
+    ctx.clearRect(0, 0, W, H);
+    await renderWrappedCanvas(ctx, options, false);
+    dataUrl = canvas.toDataURL('image/png');
+  }
+
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = `waktutugas-wrapped-${new Date().toISOString().slice(0, 10)}.png`;

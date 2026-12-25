@@ -360,7 +360,6 @@ export default function PreviewScreen() {
                   subtitle={`${clockLabel(s.startsAt)}–${clockLabel(s.endsAt)} WIB${task?.course ? ` · ${task.course}` : ''}`}
                   statusText="Usulan"
                   statusTone="info"
-                  onPress={() => {}}
                 />
                 {idx < p.sessions.length - 1 ? <Divider /> : null}
               </View>

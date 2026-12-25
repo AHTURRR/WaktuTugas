@@ -152,31 +152,13 @@ export default function SessionScreen() {
     ambientEngineRef.current?.setVolume(vol);
   };
 
-  if (!session || !id) {
-    return (
-      <PageContent>
-        <Text style={[uiTextStyles.bodyLarge, { color: colors.ink }]}>
-          Sesi tidak ditemukan.
-        </Text>
-      </PageContent>
-    );
-  }
-
-  const canComplete = session.status === 'planned';
-  const canMarkMissed =
-    session.status === 'planned' &&
-    session.startsAt.getTime() <= planner.now.getTime();
-  const canClose = canComplete;
-  const offline = planner.isOfflineSnapshot;
-  const locked = planner.isPending || offline;
-  const dur = minutesBetween(session.startsAt, session.endsAt);
-
   // Read elapsed seconds (tick ensures re-evaluation every second)
-  const elapsedSeconds = tick >= 0 ? planner.sessionTimerElapsedSeconds(id) : 0;
+  const elapsedSeconds =
+    id && tick >= 0 ? planner.sessionTimerElapsedSeconds(id) : 0;
   const rhythmPhase = computeRhythmPhase(elapsedSeconds, rhythm);
 
   useEffect(() => {
-    if (!isTimerRunning || rhythm === 'free') {
+    if (!session || !id || !isTimerRunning || rhythm === 'free') {
       prevBreakRef.current = rhythmPhase.isBreak;
       return;
     }
@@ -198,6 +180,8 @@ export default function SessionScreen() {
     }
     prevBreakRef.current = rhythmPhase.isBreak;
   }, [
+    session,
+    id,
     isTimerRunning,
     rhythm,
     rhythmPhase.isBreak,
@@ -205,6 +189,25 @@ export default function SessionScreen() {
     audioSupported,
     showToast,
   ]);
+
+  if (!session || !id) {
+    return (
+      <PageContent>
+        <Text style={[uiTextStyles.bodyLarge, { color: colors.ink }]}>
+          Sesi tidak ditemukan.
+        </Text>
+      </PageContent>
+    );
+  }
+
+  const canComplete = session.status === 'planned';
+  const canMarkMissed =
+    session.status === 'planned' &&
+    session.startsAt.getTime() <= planner.now.getTime();
+  const canClose = canComplete;
+  const offline = planner.isOfflineSnapshot;
+  const locked = planner.isPending || offline;
+  const dur = minutesBetween(session.startsAt, session.endsAt);
   const lastHandoff = task ? planner.latestHandoffNoteForTask(task.id) : null;
   const hasContext = Boolean(
     task && (task.notes || task.referenceUrl || lastHandoff),

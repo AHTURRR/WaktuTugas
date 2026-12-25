@@ -144,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const storageFailedRef = useRef<boolean>(false);
 
   const pendingCalendarConnectRef = useRef<boolean>(false);
+  const sessionEpochRef = useRef<number>(0);
 
   const applySession = useCallback(
     (next: Session | null, calendarGranted = false) => {
@@ -153,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsDemo(false);
         setSignedIn(true);
         const uid = next.user.id;
+        const applyEpoch = ++sessionEpochRef.current;
         const shouldStoreCalendarToken =
           Boolean(next.provider_token) &&
           (calendarGranted ||
@@ -169,10 +171,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           void secureStorage
             .getItem(googleCalendarTokenKey(uid))
-            .then((saved) => setGoogleCalendarToken(saved || null))
+            .then((saved) => {
+              if (sessionEpochRef.current !== applyEpoch) return;
+              setGoogleCalendarToken(saved || null);
+            })
             .catch(() => {});
         }
       } else {
+        sessionEpochRef.current += 1;
         setGoogleCalendarToken(null);
         if (!readWebDemoFlag()) {
           setSignedIn(false);
@@ -283,12 +289,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         : { prompt: 'select_account' };
 
       try {
-        writeWebDemoFlag(false);
-        setIsDemo(false);
         pendingCalendarConnectRef.current = includeCalendar;
         writePendingCalendarConnect(includeCalendar);
 
         if (Platform.OS === 'web') {
+          writeWebDemoFlag(false);
+          setIsDemo(false);
           const redirectTo =
             typeof window !== 'undefined' ? window.location.origin : undefined;
           const { error: authErr } = await client.auth.signInWithOAuth({
@@ -325,6 +331,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (authErr || !data?.url) {
           pendingCalendarConnectRef.current = false;
+          writePendingCalendarConnect(false);
           setError(
             authErr
               ? mapAuthErrorMessage(authErr)
@@ -339,6 +346,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
         if (result.type !== 'success' || !result.url) {
           pendingCalendarConnectRef.current = false;
+          writePendingCalendarConnect(false);
           if (result.type === 'cancel' || result.type === 'dismiss') {
             setError('Masuk dengan Google dibatalkan.');
           } else {
@@ -354,9 +362,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await client.auth.exchangeCodeForSession(code);
           if (exErr) {
             pendingCalendarConnectRef.current = false;
+            writePendingCalendarConnect(false);
             setError(mapAuthErrorMessage(exErr));
             return false;
           }
+          writeWebDemoFlag(false);
           setIsDemo(false);
           applySession(exchanged.session ?? null, includeCalendar);
           return true;
@@ -517,16 +527,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async (): Promise<boolean> => {
     const prevUserId = session?.user.id ?? null;
+    sessionEpochRef.current += 1;
     setError(null);
-    if (client) {
-      try {
-        await client.auth.signOut();
-      } catch {
-        try {
-          await client.auth.signOut({ scope: 'local' });
-        } catch {}
-      }
-    }
     try {
       const cache = await getPlatformLocalCache();
       if (prevUserId) {
@@ -539,6 +541,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         'Gagal membersihkan cache atau sesi lokal. Coba keluar lagi sebelum berganti akun.',
       );
       return false;
+    }
+    if (client) {
+      try {
+        await client.auth.signOut();
+      } catch {
+        try {
+          await client.auth.signOut({ scope: 'local' });
+        } catch {}
+      }
     }
     if (prevUserId) {
       try {

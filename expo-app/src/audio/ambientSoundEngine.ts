@@ -144,13 +144,17 @@ export class AmbientSoundEngine {
     this.activeSource = null;
     this.activeLfo = null;
     this.masterGain = null;
+    this.playGeneration += 1;
   }
+
+  private playGeneration = 0;
 
   public async play(preset: AmbientPresetId, volumeGain?: number): Promise<boolean> {
     if (typeof volumeGain === 'number') {
       this.volume = Math.max(0.02, Math.min(0.8, volumeGain));
     }
     this.stop();
+    const generation = ++this.playGeneration;
     if (preset === 'off') return true;
 
     const ctx = this.ensureContext();
@@ -161,6 +165,9 @@ export class AmbientSoundEngine {
       } catch {
         return false;
       }
+    }
+    if (this.playGeneration !== generation) {
+      return false;
     }
 
     const source = ctx.createBufferSource();

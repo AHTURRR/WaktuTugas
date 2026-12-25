@@ -108,6 +108,22 @@ const QUICK_NAV_ITEMS: readonly SearchEntry[] = [
     route: '/whatsapp' as Href,
   },
   {
+    id: 'nav-ics-import',
+    group: 'Aksi',
+    title: 'Impor kalender (.ics)',
+    subtitle: 'Masukkan jadwal kuliah dari file .ics',
+    icon: 'calendar',
+    route: '/time/import' as Href,
+  },
+  {
+    id: 'nav-setup',
+    group: 'Aksi',
+    title: 'Mulai cepat 30 detik',
+    subtitle: 'Atur preset jam belajar otomatis',
+    icon: 'clock',
+    route: '/setup' as Href,
+  },
+  {
     id: 'nav-account',
     group: 'Aksi',
     title: 'Akun & preferensi',
@@ -128,11 +144,13 @@ export function QuickSearchModal({
   const router = useRouter();
   const { colors } = useAppTheme();
   const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
 
   useEffect(() => {
     if (visible) {
       setQuery('');
+      setActiveIndex(0);
       const timer = setTimeout(() => inputRef.current?.focus(), 60);
       return () => clearTimeout(timer);
     }
@@ -150,7 +168,6 @@ export function QuickSearchModal({
 
     const sessionEntries: SearchEntry[] = [...planner.snapshot.sessions]
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-      .slice(0, 20)
       .map((s) => {
         const task = planner.taskById(s.taskId);
         return {
@@ -181,10 +198,40 @@ export function QuickSearchModal({
       .slice(0, 14);
   }, [allEntries, query]);
 
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
   const handleSelect = (item: SearchEntry) => {
     onClose();
     router.push(item.route);
   };
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowDown' && results.length > 0) {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % results.length);
+      } else if (e.key === 'ArrowUp' && results.length > 0) {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev - 1 + results.length) % results.length);
+      } else if (e.key === 'Enter' && results.length > 0) {
+        const picked = results[Math.min(activeIndex, results.length - 1)];
+        if (picked) {
+          e.preventDefault();
+          handleSelect(picked);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, results, activeIndex, onClose]);
 
   return (
     <Modal
@@ -218,20 +265,31 @@ export function QuickSearchModal({
               onChangeText={setQuery}
               placeholder="Cari tugas, sesi jadwal, atau halaman…"
               placeholderTextColor={colors.inkMuted}
+              accessibilityLabel="Cari tugas, sesi jadwal, atau halaman"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="go"
               onSubmitEditing={() => {
-                if (results.length > 0) handleSelect(results[0]);
+                const picked =
+                  results[Math.min(activeIndex, Math.max(0, results.length - 1))];
+                if (picked) handleSelect(picked);
               }}
               style={[styles.input, { color: colors.ink }]}
             />
             {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={6}>
+              <Pressable
+                onPress={() => setQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel="Bersihkan pencarian"
+                hitSlop={10}
+              >
                 <DesignIcon name="x" size={16} color={colors.inkMuted} />
               </Pressable>
             ) : Platform.OS === 'web' ? (
-              <View
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup pencarian cepat"
                 style={[
                   styles.escBadge,
                   { backgroundColor: colors.surfaceMuted },
@@ -240,7 +298,7 @@ export function QuickSearchModal({
                 <Text style={[styles.escText, { color: colors.inkMuted }]}>
                   ESC
                 </Text>
-              </View>
+              </Pressable>
             ) : null}
           </View>
 
@@ -257,15 +315,20 @@ export function QuickSearchModal({
                 </Text>
               </View>
             ) : (
-              results.map((item) => (
+              results.map((item, idx) => {
+                const highlighted = Platform.OS === 'web' && idx === activeIndex;
+                return (
                 <Pressable
                   key={item.id}
                   onPress={() => handleSelect(item)}
+                  onHoverIn={() => setActiveIndex(idx)}
                   accessibilityRole="button"
                   accessibilityLabel={item.title}
                   style={({ pressed }) => [
                     styles.itemRow,
-                    pressed && { backgroundColor: colors.surfaceMuted },
+                    (pressed || highlighted) && {
+                      backgroundColor: colors.surfaceMuted,
+                    },
                     Platform.OS === 'web'
                       ? ({ cursor: 'pointer' } as ViewStyle)
                       : null,
@@ -329,7 +392,8 @@ export function QuickSearchModal({
                     </Text>
                   </View>
                 </Pressable>
-              ))
+                );
+              })
             )}
           </ScrollView>
         </Pressable>

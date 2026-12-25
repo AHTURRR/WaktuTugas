@@ -88,8 +88,9 @@ export default function TasksScreen() {
       : params.autoInput;
     if (rawAuto === '1') {
       setSmartImportVisible(true);
+      router.setParams({ autoInput: undefined });
     }
-  }, [params.autoInput]);
+  }, [params.autoInput, router]);
 
   const handleSmartImportTasks = async (
     items: SmartImportTaskPayload[],
@@ -715,10 +716,10 @@ export default function TasksScreen() {
           />
         ) : viewMode === 'board' ? (
           <TasksBoardView
-            overdue={groups.overdue}
-            today={groups.today}
-            upcoming={groups.upcoming}
-            completed={groups.completed}
+            overdue={taskTab === 'completed' ? [] : groups.overdue}
+            today={taskTab === 'completed' ? [] : groups.today}
+            upcoming={taskTab === 'completed' ? [] : groups.upcoming}
+            completed={taskTab === 'active' ? [] : groups.completed}
             locked={locked}
             onOpenTask={(taskId) => router.push(`/task/${taskId}`)}
             onToggleComplete={(task) => void handleMarkTaskComplete(task)}
@@ -782,17 +783,9 @@ export default function TasksScreen() {
                                 ? `${task.title} sudah selesai`
                                 : `Tandai ${task.title} selesai`
                             }
+                            hitSlop={10}
                             disabled={locked || completed}
-                            onPress={() =>
-                              void planner.saveTask({
-                                id: task.id,
-                                title: task.title,
-                                course: task.course,
-                                deadline: task.deadlineAt,
-                                remaining: 0,
-                                expectedRevision: planner.getLatestRevision(),
-                              })
-                            }
+                            onPress={() => void handleMarkTaskComplete(task)}
                             style={{
                               width: 24,
                               height: 24,
@@ -1129,23 +1122,30 @@ export default function TasksScreen() {
             expectedRevision: planner.getLatestRevision(),
           });
           if (ok) {
-            showToast({
-              message: `"${target.title}" dihapus`,
-              tone: 'info',
-              actionLabel: 'Urungkan',
-              onAction: () => {
-                void planner.saveTask({
-                  title: target.title,
-                  course: target.course,
-                  deadline: target.deadlineAt,
-                  remaining: target.remainingMinutes,
-                  notes: target.notes,
-                  referenceUrl: target.referenceUrl,
-                  focusMode: target.focusMode,
-                  expectedRevision: planner.getLatestRevision(),
-                });
-              },
-            });
+            if (target.remainingMinutes > 0) {
+              showToast({
+                message: `"${target.title}" dihapus`,
+                tone: 'info',
+                actionLabel: 'Urungkan',
+                onAction: () => {
+                  void planner.saveTask({
+                    title: target.title,
+                    course: target.course,
+                    deadline: target.deadlineAt,
+                    remaining: target.remainingMinutes,
+                    notes: target.notes,
+                    referenceUrl: target.referenceUrl,
+                    focusMode: target.focusMode,
+                    expectedRevision: planner.getLatestRevision(),
+                  });
+                },
+              });
+            } else {
+              showToast({
+                message: `"${target.title}" dihapus`,
+                tone: 'info',
+              });
+            }
           }
         }}
       />

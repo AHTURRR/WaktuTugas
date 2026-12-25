@@ -44,7 +44,7 @@ export function TasksBoardView({
   onOpenTask,
   onToggleComplete,
 }: TasksBoardViewProps) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const isDesktop = useIsDesktopWeb();
 
   const columns: BoardColumnDef[] = [
@@ -143,8 +143,13 @@ export function TasksBoardView({
                       onToggleComplete(task);
                     }}
                     accessibilityRole="checkbox"
+                    accessibilityLabel={
+                      done
+                        ? `${task.title} sudah selesai`
+                        : `Tandai ${task.title} selesai`
+                    }
                     accessibilityState={{ checked: done }}
-                    hitSlop={6}
+                    hitSlop={12}
                     style={[
                       styles.checkbox,
                       {
@@ -156,7 +161,11 @@ export function TasksBoardView({
                     ]}
                   >
                     {done ? (
-                      <DesignIcon name="check" size={11} color="#FFFFFF" />
+                      <DesignIcon
+                        name="check"
+                        size={11}
+                        color={isDark ? colors.canvas : '#FFFFFF'}
+                      />
                     ) : null}
                   </Pressable>
                   <Text

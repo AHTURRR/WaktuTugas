@@ -10,13 +10,34 @@ export interface OcrResult {
  * OCR.space public endpoint (free tier, Indonesian/English auto-detect).
  * Always degrades gracefully without throwing so the user can still review/edit.
  */
+const MAX_OCR_IMAGE_BYTES = 1024 * 1024; // 1 MB limit on OCR.space free tier
+
 export async function extractTextFromAnnouncementPhoto(
   photo: PickedPhoto,
 ): Promise<OcrResult> {
+  if (!photo.previewDataUrl.startsWith('data:image/')) {
+    return {
+      text: '',
+      error:
+        'Format foto belum didukung pembaca OCR. Silakan ketik singkat isi pengumuman di bawah.',
+    };
+  }
+  if (photo.sizeBytes > MAX_OCR_IMAGE_BYTES) {
+    return {
+      text: '',
+      error:
+        'Ukuran foto terlalu besar untuk pembaca OCR (maks. 1 MB). Pilih foto lebih kecil atau ketik pengumuman di bawah.',
+    };
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 14000);
 
   try {
+    const apiKey =
+      (typeof process !== 'undefined' &&
+        process.env?.EXPO_PUBLIC_OCR_API_KEY?.trim()) ||
+      'helloworld';
     const body = new URLSearchParams();
     body.append('base64Image', photo.previewDataUrl);
     body.append('language', 'eng');
@@ -26,7 +47,7 @@ export async function extractTextFromAnnouncementPhoto(
     const response = await fetch('https://api.ocr.space/parse/image', {
       method: 'POST',
       headers: {
-        apikey: 'helloworld',
+        apikey: apiKey,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
@@ -42,8 +63,17 @@ export async function extractTextFromAnnouncementPhoto(
 
     const json = (await response.json()) as {
       IsErroredOnProcessing?: boolean;
+      ErrorMessage?: string | string[];
       ParsedResults?: Array<{ ParsedText?: string }>;
     };
+
+    if (json.IsErroredOnProcessing) {
+      return {
+        text: '',
+        error:
+          'Foto tidak dapat diproses pembaca OCR. Pastikan gambar jelas atau ketik isi pengumuman di bawah.',
+      };
+    }
 
     const parsedText = (json.ParsedResults ?? [])
       .map((r) => r.ParsedText ?? '')

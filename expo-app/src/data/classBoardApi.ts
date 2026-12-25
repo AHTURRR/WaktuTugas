@@ -138,17 +138,36 @@ export function formatLiveClassWaMessage(
   return lines.join('\n');
 }
 
+function isValidSharedTaskItem(value: unknown): value is SharedClassTaskItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  const hasTitle =
+    typeof item.title === 'string' && item.title.trim().length > 0;
+  const hasDeadline =
+    typeof item.deadlineIso === 'string' &&
+    !Number.isNaN(Date.parse(item.deadlineIso));
+  const hasMinutes =
+    typeof item.estimatedMinutes === 'number' &&
+    Number.isFinite(item.estimatedMinutes) &&
+    item.estimatedMinutes > 0;
+  return hasTitle && hasDeadline && hasMinutes;
+}
+
 function parseRow(row: ClassBoardRow): LiveClassBoard {
   const rawTasks = Array.isArray(row.tasks_json)
-    ? (row.tasks_json as SharedClassTaskItem[])
+    ? row.tasks_json.filter(isValidSharedTaskItem)
     : [];
+  const parsedDate = new Date(row.updated_at);
   return {
     code: row.code,
     className: row.class_name,
     ownerName: row.owner_name ?? '',
     tasks: rawTasks,
-    memberCount: row.member_count ?? 1,
-    updatedAt: new Date(row.updated_at),
+    memberCount:
+      typeof row.member_count === 'number' && row.member_count >= 1
+        ? row.member_count
+        : 1,
+    updatedAt: Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
   };
 }
 
@@ -161,23 +180,24 @@ export async function publishLiveClassBoard(options: {
 }): Promise<LiveClassBoard> {
   const cleanName = options.className.trim().slice(0, 60) || 'Kelas Kuliah';
   const pack = buildClassTaskPack(options.tasks, cleanName);
-  const code = (
-    options.existingCode?.trim().toUpperCase() ||
-    generateClassBoardCode(cleanName)
-  ).slice(0, 24);
+  const existingCode = options.existingCode?.trim().toUpperCase().slice(0, 24);
+  const initialCode = (existingCode || generateClassBoardCode(cleanName)).slice(
+    0,
+    24,
+  );
 
   if (options.isDemoMode) {
     const map = readDemoBoards();
-    const prev = map.get(code);
+    const prev = map.get(initialCode);
     const board: LiveClassBoard = {
-      code,
+      code: initialCode,
       className: cleanName,
       ownerName: options.ownerName?.trim() || 'Komting (Demo)',
       tasks: [...pack.tasks],
       memberCount: prev?.memberCount ?? 1,
       updatedAt: new Date(),
     };
-    map.set(code, board);
+    map.set(initialCode, board);
     persistDemoBoards(map);
     return board;
   }
@@ -201,27 +221,54 @@ export async function publishLiveClassBoard(options: {
       ? user.user_metadata.full_name
       : user.email?.split('@')[0] ?? 'Komting');
 
-  const { data, error } = await client
-    .from('class_boards')
-    .upsert(
-      {
-        code,
+  if (existingCode) {
+    const { data, error } = await client
+      .from('class_boards')
+      .update({
+        class_name: cleanName,
+        owner_name: resolvedOwner.slice(0, 60),
+        tasks_json: pack.tasks,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('code', existingCode)
+      .eq('owner_id', user.id)
+      .select('code, class_name, owner_name, tasks_json, member_count, updated_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Gagal memperbarui link kelas live.');
+    }
+    return parseRow(data as ClassBoardRow);
+  }
+
+  let lastErrorMessage = 'Gagal menerbitkan link kelas live.';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const candidateCode =
+      attempt === 0 ? initialCode : generateClassBoardCode(cleanName).slice(0, 24);
+    const { data, error } = await client
+      .from('class_boards')
+      .insert({
+        code: candidateCode,
         owner_id: user.id,
         class_name: cleanName,
         owner_name: resolvedOwner.slice(0, 60),
         tasks_json: pack.tasks,
         updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'code' },
-    )
-    .select('code, class_name, owner_name, tasks_json, member_count, updated_at')
-    .single();
+      })
+      .select('code, class_name, owner_name, tasks_json, member_count, updated_at')
+      .single();
 
-  if (error || !data) {
-    throw new Error(error?.message || 'Gagal menerbitkan link kelas live.');
+    if (!error && data) {
+      return parseRow(data as ClassBoardRow);
+    }
+    if (error?.code === '23505') {
+      continue;
+    }
+    lastErrorMessage = error?.message || lastErrorMessage;
+    break;
   }
 
-  return parseRow(data as ClassBoardRow);
+  throw new Error(lastErrorMessage);
 }
 
 export async function fetchMyLiveClassBoards(options: {

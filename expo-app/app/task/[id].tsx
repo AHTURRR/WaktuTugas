@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -54,7 +54,7 @@ export default function TaskFormScreen() {
   const planner = usePlanner();
   const router = useRouter();
   const { showToast } = useToast();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
 
   const existingTask = isNew ? undefined : planner.taskById(id);
 
@@ -99,6 +99,14 @@ export default function TaskFormScreen() {
   useEffect(() => {
     clearError();
   }, [clearError]);
+
+  const currentDeadlineUtc = useMemo(() => {
+    const parts = parseDateKeyParts(deadlineDateKey);
+    if (!parts) return existingTask?.deadlineAt ?? defaultDeadline;
+    const h = Math.floor(deadlineMinute / 60);
+    const m = deadlineMinute % 60;
+    return wibDateToUtc(parts.year, parts.month, parts.day, h, m);
+  }, [deadlineDateKey, deadlineMinute, existingTask, defaultDeadline]);
 
   if (!isNew && !existingTask) {
     return (
@@ -539,7 +547,7 @@ export default function TaskFormScreen() {
             disabled={locked}
             taskTitle={title}
             taskCourse={course}
-            deadlineAt={existingTask?.deadlineAt ?? defaultDeadline}
+            deadlineAt={currentDeadlineUtc}
             onApplyEstimate={(est) => {
               setRemainingText(String(est.minutes));
               setFocusMode(est.focusMode);
@@ -567,16 +575,30 @@ export default function TaskFormScreen() {
             trailing={
               referenceUrl.trim().length > 0 ? (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Salin tautan referensi"
+                  hitSlop={8}
                   onPress={async () => {
-                    await Clipboard.setStringAsync(referenceUrl.trim());
-                    showToast({
-                      message: 'Tautan referensi berhasil disalin.',
-                      tone: 'success',
-                    });
+                    try {
+                      await Clipboard.setStringAsync(referenceUrl.trim());
+                      showToast({
+                        message: 'Tautan referensi berhasil disalin.',
+                        tone: 'success',
+                      });
+                    } catch {
+                      showToast({
+                        message: 'Gagal menyalin tautan.',
+                        tone: 'danger',
+                      });
+                    }
                   }}
                   style={{ padding: 6 }}
                 >
-                  <DesignIcon name="copy" size={16} color={colors.primary} />
+                  <DesignIcon
+                    name="copy"
+                    size={16}
+                    color={isDark ? colors.onPrimarySoft : colors.primary}
+                  />
                 </Pressable>
               ) : undefined
             }
@@ -696,7 +718,7 @@ export default function TaskFormScreen() {
                           <DesignIcon
                             name="check"
                             size={14}
-                            color={colors.onPrimary}
+                            color={isDark ? colors.canvas : colors.onPrimary}
                           />
                         ) : null}
                       </View>
@@ -719,6 +741,9 @@ export default function TaskFormScreen() {
                     </Pressable>
                     <Pressable
                       disabled={locked}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ubah subtugas ${sub.title}`}
+                      hitSlop={6}
                       onPress={() => {
                         setEditingSubtaskId(sub.id);
                         setEditSubtaskTitle(sub.title);
@@ -733,6 +758,9 @@ export default function TaskFormScreen() {
                     </Pressable>
                     <Pressable
                       disabled={locked}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Hapus subtugas ${sub.title}`}
+                      hitSlop={6}
                       onPress={() => void handleDeleteSubtask(sub)}
                       style={{ padding: 8 }}
                     >

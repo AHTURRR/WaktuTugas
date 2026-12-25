@@ -1,12 +1,5 @@
-import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppLayout } from '../theme/tokens';
 
@@ -20,34 +13,36 @@ function SkeletonBlock({
   borderRadius?: number;
 }) {
   const { colors } = useAppTheme();
-  const pulse = useSharedValue(0.45);
+  const pulse = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(
-        withTiming(0.95, { duration: 700 }),
-        withTiming(0.45, { duration: 700 }),
-      ),
-      -1,
-      false,
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 0.95,
+          duration: 700,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.45,
+          duration: 700,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]),
     );
+    loop.start();
+    return () => loop.stop();
   }, [pulse]);
-
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: pulse.value,
-  }));
 
   return (
     <Animated.View
-      style={[
-        {
-          width,
-          height,
-          borderRadius,
-          backgroundColor: colors.surfaceMuted,
-        },
-        animStyle,
-      ]}
+      style={{
+        width,
+        height,
+        borderRadius,
+        backgroundColor: colors.surfaceMuted,
+        opacity: pulse,
+      }}
     />
   );
 }

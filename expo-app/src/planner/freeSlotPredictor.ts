@@ -47,14 +47,20 @@ function buildQuietIntervalsForDay(
       ),
     ];
   }
-  // Wraps past midnight (e.g. 22:00 -> 06:00)
-  return [
-    createInterval(dayStartUtc, addMinutes(dayStartUtc, endMinute)),
-    createInterval(
-      addMinutes(dayStartUtc, startMinute),
-      addMinutes(dayStartUtc, 1440),
-    ),
-  ];
+  // Wraps past midnight (e.g. 22:00 -> 06:00 or 22:00 -> 00:00)
+  const intervals: TimeInterval[] = [];
+  if (endMinute > 0) {
+    intervals.push(createInterval(dayStartUtc, addMinutes(dayStartUtc, endMinute)));
+  }
+  if (startMinute < 1440) {
+    intervals.push(
+      createInterval(
+        addMinutes(dayStartUtc, startMinute),
+        addMinutes(dayStartUtc, 1440),
+      ),
+    );
+  }
+  return intervals;
 }
 
 /**

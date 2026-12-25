@@ -109,15 +109,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         : 'bell';
   const iconColor =
     toast?.tone === 'success'
-      ? colors.gradientStart
+      ? '#7CE8A8'
       : toast?.tone === 'danger'
-        ? colors.dangerPressed
+        ? '#FF9EC2'
         : toast?.tone === 'warning'
-          ? colors.pastelAmberFg
-          : colors.gradientMid;
+          ? '#FFD426'
+          : '#B8C0FF';
+
+  const contextValue = React.useMemo(
+    () => ({ showToast, hideToast }),
+    [showToast, hideToast],
+  );
 
   return (
-    <ToastContext.Provider value={{ showToast, hideToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       {toast ? (
         <View

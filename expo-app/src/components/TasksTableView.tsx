@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -22,14 +22,49 @@ interface TasksTableViewProps {
   onToggleComplete: (task: Task) => void;
 }
 
+type SortKey = 'title' | 'course' | 'deadline' | 'remaining' | 'mode';
+
 export function TasksTableView({
   tasks,
   locked = false,
   onOpenTask,
   onToggleComplete,
 }: TasksTableViewProps) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const isDesktop = useIsDesktopWeb();
+  const [sortKey, setSortKey] = useState<SortKey>('deadline');
+  const [sortAsc, setSortAsc] = useState(true);
+
+  const toggleSort = (nextKey: SortKey) => {
+    if (sortKey === nextKey) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortKey(nextKey);
+      setSortAsc(true);
+    }
+  };
+
+  const sortedTasks = useMemo(() => {
+    const dir = sortAsc ? 1 : -1;
+    return [...tasks].sort((a, b) => {
+      switch (sortKey) {
+        case 'title':
+          return a.title.localeCompare(b.title, 'id') * dir;
+        case 'course':
+          return (a.course ?? '').localeCompare(b.course ?? '', 'id') * dir;
+        case 'remaining':
+          return (a.remainingMinutes - b.remainingMinutes) * dir;
+        case 'mode':
+          return a.focusMode.localeCompare(b.focusMode) * dir;
+        case 'deadline':
+        default:
+          return (a.deadlineAt.getTime() - b.deadlineAt.getTime()) * dir;
+      }
+    });
+  }, [tasks, sortKey, sortAsc]);
+
+  const sortArrow = (key: SortKey) =>
+    sortKey === key ? (sortAsc ? ' ↑' : ' ↓') : '';
 
   const tableContent = (
     <View
@@ -56,25 +91,53 @@ export function TasksTableView({
         <Text style={[styles.th, styles.colCheck, { color: colors.inkMuted }]}>
           ✓
         </Text>
-        <Text style={[styles.th, styles.colTitle, { color: colors.inkMuted }]}>
-          Tugas
-        </Text>
-        <Text style={[styles.th, styles.colCourse, { color: colors.inkMuted }]}>
-          Mata kuliah
-        </Text>
-        <Text style={[styles.th, styles.colDate, { color: colors.inkMuted }]}>
-          Tenggat
-        </Text>
-        <Text style={[styles.th, styles.colRem, { color: colors.inkMuted }]}>
-          Sisa
-        </Text>
-        <Text style={[styles.th, styles.colMode, { color: colors.inkMuted }]}>
-          Mode
-        </Text>
+        {(
+          [
+            { key: 'title', label: 'Tugas', colStyle: styles.colTitle },
+            { key: 'course', label: 'Mata kuliah', colStyle: styles.colCourse },
+            { key: 'deadline', label: 'Tenggat', colStyle: styles.colDate },
+            { key: 'remaining', label: 'Sisa', colStyle: styles.colRem },
+            { key: 'mode', label: 'Mode', colStyle: styles.colMode },
+          ] as const
+        ).map((col) => (
+          <Pressable
+            key={col.key}
+            onPress={() => toggleSort(col.key)}
+            accessibilityRole="button"
+            accessibilityLabel={`Urutkan berdasarkan ${col.label}`}
+            style={[
+              col.colStyle,
+              Platform.OS === 'web'
+                ? ({ cursor: 'pointer' } as ViewStyle)
+                : null,
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.th,
+                {
+                  color:
+                    sortKey === col.key ? colors.primary : colors.inkMuted,
+                },
+              ]}
+            >
+              {col.label}
+              {sortArrow(col.key)}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       {/* Rows */}
-      {tasks.map((task, idx) => {
+      {sortedTasks.length === 0 ? (
+        <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+          <Text style={[styles.td, { color: colors.inkMuted }]}>
+            Belum ada tugas pada tampilan ini.
+          </Text>
+        </View>
+      ) : null}
+      {sortedTasks.map((task, idx) => {
         const done = task.remainingMinutes === 0;
         const modeLabel =
           task.focusMode === 'deep'
@@ -91,7 +154,7 @@ export function TasksTableView({
             accessibilityLabel={task.title}
             style={({ pressed }) => [
               styles.row,
-              idx < tasks.length - 1 && {
+              idx < sortedTasks.length - 1 && {
                 borderBottomWidth: 1,
                 borderBottomColor: colors.border,
               },
@@ -115,8 +178,13 @@ export function TasksTableView({
                   onToggleComplete(task);
                 }}
                 accessibilityRole="checkbox"
+                accessibilityLabel={
+                  done
+                    ? `${task.title} sudah selesai`
+                    : `Tandai ${task.title} selesai`
+                }
                 accessibilityState={{ checked: done }}
-                hitSlop={6}
+                hitSlop={12}
                 style={[
                   styles.checkbox,
                   {
@@ -126,7 +194,11 @@ export function TasksTableView({
                 ]}
               >
                 {done ? (
-                  <DesignIcon name="check" size={11} color="#FFFFFF" />
+                  <DesignIcon
+                    name="check"
+                    size={11}
+                    color={isDark ? colors.canvas : '#FFFFFF'}
+                  />
                 ) : null}
               </Pressable>
             </View>

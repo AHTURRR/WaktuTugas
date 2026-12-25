@@ -12,10 +12,7 @@ function safeWhatsAppGateway() {
 
 Deno.serve(remindersHandler(
   supabaseBackend(Deno.env),
-  (...args: [string, string, string]) => {
-    const gw = safeWhatsAppGateway();
-    return gw ? gw(...args) : Promise.resolve("retry");
-  },
+  safeWhatsAppGateway(),
   Deno.env.get("WHATSAPP_CRON_SECRET"),
   emailGatewayFromEnv(Deno.env),
 ));

@@ -62,9 +62,9 @@ WaktuTugas/
 ├── expo-app/                 # Aplikasi utama (Web, Android, iOS) — Expo Router + TypeScript
 │   ├── app/                  # Halaman & routing (tabs, welcome, setup, auth, task, time, schedule, session, gallery, insights, kelas/[code], whatsapp, account, privacy, terms)
 │   ├── src/                  # Domain planner & Study Copilot, service Supabase/Realtime/Storage/OCR, komponen UI, tema, audio ambient
-│   └── tests/                # 14 suite unit test Vitest (planner, copilot, wrapped, OCR parser, class board, session docs, audio, bugfix regression)
+│   └── tests/                # 15 suite unit test Vitest (planner, copilot, wrapped, OCR parser, class board, session docs, audio, audit/hardening regression)
 ├── supabase/
-│   ├── migrations/           # Skema SQL, RLS, RPC atomik, subtasks, email/morning brief cron, dokumentasi foto sesi, live class boards (001–012)
+│   ├── migrations/           # Skema SQL, RLS, RPC atomik, subtasks, email/morning brief cron, dokumentasi foto sesi, live class boards, security hardening (001–013)
 │   └── functions/            # Edge Functions: whatsapp-bot, whatsapp-settings, send-task-reminders, send-morning-brief (+ suite test)
 ├── docs/                     # Dokumentasi API, pemetaan fitur, panduan WhatsApp, catatan progres, dan hasil uji
 ├── lib/, android/, test/     # Implementasi awal versi Flutter (arsip / referensi)
@@ -131,6 +131,7 @@ npm test
 9. `010_morning_brief.sql` — Jadwal `pg_cron` Morning Brief 07:00 WIB
 10. `011_session_documentation.sql` — Tabel `session_photos` dan bucket Storage privat `session-docs` per pengguna untuk dokumentasi foto sesi
 11. `012_live_class_boards.sql` — Tabel `class_boards` dengan publikasi `supabase_realtime` dan RPC `increment_class_board_member` untuk tautan tugas kelas publik (`/kelas/[code]`)
+12. `013_security_hardening.sql` — Hardening RLS/constraint `session_photos` & `class_boards`, pembatasan kolom `anon` (sembunyikan `owner_id`), batas ukuran `tasks_json`, dan batas atas counter member
 
 ### Edge Functions (`supabase/functions/`)
 - `whatsapp-bot` — Webhook penerima pesan WhatsApp & parser perintah

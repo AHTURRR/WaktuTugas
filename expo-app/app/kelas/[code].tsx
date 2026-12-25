@@ -89,6 +89,7 @@ export default function LiveClassBoardScreen() {
   // Real-time subscription: updates live when class representative updates tasks!
   useEffect(() => {
     if (!normalizedCode) return;
+    let pulseTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeToLiveClassBoard(normalizedCode, (updated) => {
       setBoard(updated);
       setLiveUpdatedPulse(true);
@@ -96,9 +97,13 @@ export default function LiveClassBoardScreen() {
         message: 'Daftar tugas kelas baru saja diperbarui secara real-time!',
         tone: 'info',
       });
-      setTimeout(() => setLiveUpdatedPulse(false), 3000);
+      if (pulseTimer) clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => setLiveUpdatedPulse(false), 3000);
     });
-    return unsubscribe;
+    return () => {
+      if (pulseTimer) clearTimeout(pulseTimer);
+      unsubscribe();
+    };
   }, [normalizedCode, showToast]);
 
   const duplicateIndices = useMemo(() => {
@@ -122,22 +127,30 @@ export default function LiveClassBoardScreen() {
   }, [normalizedCode]);
 
   const handleCopyLink = async () => {
-    await Clipboard.setStringAsync(shareUrl);
-    showToast({ message: 'Link kelas berhasil disalin!', tone: 'success' });
+    try {
+      await Clipboard.setStringAsync(shareUrl);
+      showToast({ message: 'Link kelas berhasil disalin!', tone: 'success' });
+    } catch {
+      showToast({ message: 'Gagal menyalin link kelas.', tone: 'danger' });
+    }
   };
 
   const handleShareWa = async () => {
     if (!board) return;
     const msg = formatLiveClassWaMessage(board, shareUrl);
-    if (Platform.OS === 'web') {
-      await Clipboard.setStringAsync(msg);
-      showToast({
-        message: 'Pesan WA kelas disalin — siap tempel ke grup WA!',
-        tone: 'success',
-      });
-      return;
+    try {
+      if (Platform.OS === 'web') {
+        await Clipboard.setStringAsync(msg);
+        showToast({
+          message: 'Pesan WA kelas disalin — siap tempel ke grup WA!',
+          tone: 'success',
+        });
+        return;
+      }
+      await Share.share({ message: msg });
+    } catch {
+      showToast({ message: 'Gagal membagikan pesan kelas.', tone: 'danger' });
     }
-    await Share.share({ message: msg });
   };
 
   const handleImportAll = async () => {
@@ -150,6 +163,14 @@ export default function LiveClassBoardScreen() {
       showToast({
         message: `Masuk dulu, lalu buka link /kelas/${board.code} untuk impor otomatis!`,
         tone: 'info',
+      });
+      return;
+    }
+
+    if (planner.isOfflineSnapshot) {
+      showToast({
+        message: 'Sedang luring — sambungkan internet untuk mengimpor tugas kelas.',
+        tone: 'warning',
       });
       return;
     }
@@ -193,7 +214,7 @@ export default function LiveClassBoardScreen() {
         const nextMembers = await incrementLiveClassMember({
           code: board.code,
           isDemoMode: planner.isDemoMode,
-        });
+        }).catch(() => 0);
         if (nextMembers > 0) {
           setBoard((prev) =>
             prev ? { ...prev, memberCount: nextMembers } : prev,
@@ -208,7 +229,20 @@ export default function LiveClassBoardScreen() {
           tone: 'success',
         });
         router.replace('/(tabs)/tasks' as Href);
+      } else {
+        showToast({
+          message: 'Tidak ada tugas yang berhasil diimpor. Periksa koneksi lalu coba lagi.',
+          tone: 'danger',
+        });
       }
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengimpor tugas kelas.',
+        tone: 'danger',
+      });
     } finally {
       setImporting(false);
     }
@@ -229,7 +263,18 @@ export default function LiveClassBoardScreen() {
           </Text>
         </View>
       ) : error ? (
-        <EmptyState title="Gagal memuat kelas" message={error} />
+        <EmptyState
+          title="Gagal memuat kelas"
+          message={error}
+          action={
+            <AppButton
+              label="Coba lagi"
+              icon="refresh"
+              compact
+              onPress={() => void loadBoard()}
+            />
+          }
+        />
       ) : !board ? (
         <EmptyState
           title={`Kelas ${normalizedCode || 'tidak ditemukan'}`}

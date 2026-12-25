@@ -12,7 +12,10 @@ export function getPlatformLocalCache(): Promise<LocalCache> {
       }
       const db = await SQLite.openDatabaseAsync('waktu_tugas_cache.db');
       return SqliteLocalCache.initializeWithDb(db);
-    })();
+    })().catch((err) => {
+      cachedInstance = null;
+      throw err;
+    });
   }
   return cachedInstance;
 }

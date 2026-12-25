@@ -93,6 +93,7 @@ export function WeeklyWrappedModal({
 
   const [themeId, setThemeId] = useState<WrappedThemeId>('cobalt');
   const [photos, setPhotos] = useState<SessionPhoto[]>([]);
+  const [totalPhotoCount, setTotalPhotoCount] = useState(0);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -100,7 +101,10 @@ export function WeeklyWrappedModal({
     let mounted = true;
     void listSessionPhotos({ isDemoMode: planner.isDemoMode })
       .then((list) => {
-        if (mounted) setPhotos(list.slice(0, 3));
+        if (mounted) {
+          setTotalPhotoCount(list.length);
+          setPhotos(list.slice(0, 3));
+        }
       })
       .catch(() => {
         // Ignore photo load failures; card still renders cleanly
@@ -110,15 +114,29 @@ export function WeeklyWrappedModal({
     };
   }, [visible, planner.isDemoMode]);
 
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
+
   const stats = useMemo(
     () =>
       buildWeeklyWrappedStats({
         snapshot: planner.snapshot,
         now: planner.now,
-        photoCount: photos.length,
+        photoCount: totalPhotoCount,
         userName: auth.userName ?? null,
       }),
-    [planner.snapshot, planner.now, photos.length, auth.userName],
+    [planner.snapshot, planner.now, totalPhotoCount, auth.userName],
   );
 
   const palette = CARD_THEMES[themeId];
@@ -138,22 +156,39 @@ export function WeeklyWrappedModal({
           message: 'Kartu IG Story (1080×1920 PNG) berhasil diunduh!',
           tone: 'success',
         });
+      } else {
+        showToast({
+          message: 'Unduh PNG hanya tersedia di browser web.',
+          tone: 'info',
+        });
       }
+    } catch {
+      showToast({
+        message: 'Gagal membuat gambar PNG. Coba lagi beberapa saat.',
+        tone: 'danger',
+      });
     } finally {
       setExporting(false);
     }
   };
 
   const handleShareCaption = async () => {
-    if (Platform.OS === 'web') {
-      await Clipboard.setStringAsync(caption);
+    try {
+      if (Platform.OS === 'web') {
+        await Clipboard.setStringAsync(caption);
+        showToast({
+          message: 'Caption Wrapped disalin — siap tempel ke WA / IG!',
+          tone: 'success',
+        });
+        return;
+      }
+      await Share.share({ message: caption });
+    } catch {
       showToast({
-        message: 'Caption Wrapped disalin — siap tempel ke WA / IG!',
-        tone: 'success',
+        message: 'Gagal membagikan caption. Coba salin ulang.',
+        tone: 'danger',
       });
-      return;
     }
-    await Share.share({ message: caption });
   };
 
   return (
@@ -163,8 +198,9 @@ export function WeeklyWrappedModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
-        <View
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
           style={[
             styles.shell,
             {
@@ -390,8 +426,8 @@ export function WeeklyWrappedModal({
               />
             </View>
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }

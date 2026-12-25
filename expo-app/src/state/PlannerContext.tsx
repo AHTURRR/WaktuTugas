@@ -289,16 +289,27 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
   const authEpochRef = useRef<number>(0);
   const boundKeyRef = useRef<string | null>(null);
+  const isDemoRef = useRef<boolean>(auth.isDemo);
+  isDemoRef.current = auth.isDemo;
 
   const isDemoMode = auth.isDemo;
   const isApiBacked = api !== null && !auth.isDemo && auth.signedIn;
   const userKey = !auth.isDemo && auth.userId ? auth.userId : 'demo';
   const userKeyRef = useRef<string>(userKey);
   userKeyRef.current = userKey;
+  const prevUserKeyRef = useRef<string>(userKey);
+  const [clockNow, setClockNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    if (auth.isDemo) return;
+    setClockNow(new Date());
+    const id = setInterval(() => setClockNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, [auth.isDemo]);
 
   const getNow = useCallback((): Date => {
-    return auth.isDemo ? demoTimeRef.current : new Date();
-  }, [auth.isDemo]);
+    return isDemoRef.current ? demoTimeRef.current : new Date();
+  }, []);
 
   // Lazy-init singletons
   if (!notificationGatewayRef.current) {
@@ -496,7 +507,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         ? 'demo'
         : `cloud:${auth.userId ?? ''}`;
     if (boundKeyRef.current === nextBound) return;
-    const prevKey = userKeyRef.current;
+    const prevKey = prevUserKeyRef.current;
+    prevUserKeyRef.current = userKey;
     boundKeyRef.current = nextBound;
     authEpochRef.current += 1;
     const epoch = authEpochRef.current;
@@ -519,12 +531,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setOfflineDrafts([]);
       setPacingConfigState(null);
       timerServiceRef.current?.resetMemoryOnSignOut();
-      void reminderServiceRef.current?.onSignedOutOrSwitched().then(() => {
-        setReminderPrefs(DEFAULT_LOCAL_REMINDER_PREFS);
-        setReminderError(null);
-      });
+      void reminderServiceRef.current
+        ?.onSignedOutOrSwitched()
+        .then(() => {
+          if (authEpochRef.current !== epoch) return;
+          setReminderPrefs(DEFAULT_LOCAL_REMINDER_PREFS);
+          setReminderError(null);
+        })
+        .catch(() => {});
       if (prevKey) {
-        void prefsStore.clearOfflineDrafts(prevKey);
+        void prefsStore.clearOfflineDrafts(prevKey).catch(() => {});
       }
       return;
     }
@@ -538,18 +554,27 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       timerServiceRef.current?.resetMemoryOnSignOut();
       void reminderServiceRef.current
         ?.onSignedOutOrSwitched()
-        .then(() => loadAuxForUser('demo', demo, epoch));
+        .then(() => {
+          if (authEpochRef.current !== epoch) return;
+          return loadAuxForUser('demo', demo, epoch);
+        })
+        .catch(() => {});
       return;
     }
 
     if (auth.userId && api) {
+      const targetUserId = auth.userId;
       const empty = emptySnapshot();
       snapshotRef.current = empty;
       setSnapshot(empty);
       timerServiceRef.current?.resetMemoryOnSignOut();
       void reminderServiceRef.current
         ?.onSignedOutOrSwitched()
-        .then(() => fetchSnapshotInternal({ userId: auth.userId }));
+        .then(() => {
+          if (authEpochRef.current !== epoch) return;
+          return fetchSnapshotInternal({ userId: targetUserId });
+        })
+        .catch(() => {});
     }
   }, [
     auth.signedIn,
@@ -1594,7 +1619,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     return secs;
   }, []);
 
-  const now = getNow();
+  const now = auth.isDemo ? demoTime : clockNow;
   const hasStartedPlanned = useMemo(
     () =>
       snapshot.sessions.some(

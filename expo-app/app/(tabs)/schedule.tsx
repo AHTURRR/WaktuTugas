@@ -183,24 +183,44 @@ export default function ScheduleScreen() {
     photo: SessionPhoto,
     nextCaption: string,
   ) => {
-    const clean = await updateSessionPhotoCaption({
-      id: photo.id,
-      caption: nextCaption,
-      isDemoMode: planner.isDemoMode,
-    });
-    setSessionPhotos((prev) =>
-      prev.map((p) => (p.id === photo.id ? { ...p, caption: clean } : p)),
-    );
-    setSelectedPhoto((prev) =>
-      prev && prev.id === photo.id ? { ...prev, caption: clean } : prev,
-    );
-    showToast({ message: 'Catatan foto diperbarui.', tone: 'success' });
+    try {
+      const clean = await updateSessionPhotoCaption({
+        id: photo.id,
+        caption: nextCaption,
+        isDemoMode: planner.isDemoMode,
+      });
+      setSessionPhotos((prev) =>
+        prev.map((p) => (p.id === photo.id ? { ...p, caption: clean } : p)),
+      );
+      setSelectedPhoto((prev) =>
+        prev && prev.id === photo.id ? { ...prev, caption: clean } : prev,
+      );
+      showToast({ message: 'Catatan foto diperbarui.', tone: 'success' });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal memperbarui catatan foto.',
+        tone: 'danger',
+      });
+      throw err;
+    }
   };
 
   const handleDeletePhoto = async (photo: SessionPhoto) => {
-    await deleteSessionPhoto({ photo, isDemoMode: planner.isDemoMode });
-    setSessionPhotos((prev) => prev.filter((p) => p.id !== photo.id));
-    showToast({ message: 'Foto dokumentasi dihapus.', tone: 'info' });
+    try {
+      await deleteSessionPhoto({ photo, isDemoMode: planner.isDemoMode });
+      setSessionPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+      showToast({ message: 'Foto dokumentasi dihapus.', tone: 'info' });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error ? err.message : 'Gagal menghapus foto.',
+        tone: 'danger',
+      });
+      throw err;
+    }
   };
 
   const handleQuickApplyRecommendation = async () => {
@@ -1283,11 +1303,14 @@ export default function ScheduleScreen() {
             flex: 1,
             backgroundColor: 'rgba(16,24,38,0.54)',
             justifyContent: 'center',
+            alignItems: 'center',
             padding: AppLayout.page,
           }}
         >
           <View
             style={{
+              width: '100%',
+              maxWidth: 480,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,

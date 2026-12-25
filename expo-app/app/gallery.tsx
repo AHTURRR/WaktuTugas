@@ -107,10 +107,13 @@ export default function GalleryScreen() {
     [planner.isDemoMode, showToast],
   );
 
+  const hasLoadedRef = React.useRef(false);
   useFocusEffect(
     useCallback(() => {
-      void loadGallery(photos.length > 0);
-    }, [loadGallery, photos.length]),
+      void loadGallery(hasLoadedRef.current).finally(() => {
+        hasLoadedRef.current = true;
+      });
+    }, [loadGallery]),
   );
 
   const stats = useMemo(() => computeGalleryStats(photos), [photos]);
@@ -171,24 +174,44 @@ export default function GalleryScreen() {
     photo: SessionPhoto,
     nextCaption: string,
   ) => {
-    const clean = await updateSessionPhotoCaption({
-      id: photo.id,
-      caption: nextCaption,
-      isDemoMode: planner.isDemoMode,
-    });
-    setPhotos((prev) =>
-      prev.map((p) => (p.id === photo.id ? { ...p, caption: clean } : p)),
-    );
-    setSelectedPhoto((prev) =>
-      prev && prev.id === photo.id ? { ...prev, caption: clean } : prev,
-    );
-    showToast({ message: 'Catatan foto diperbarui.', tone: 'success' });
+    try {
+      const clean = await updateSessionPhotoCaption({
+        id: photo.id,
+        caption: nextCaption,
+        isDemoMode: planner.isDemoMode,
+      });
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === photo.id ? { ...p, caption: clean } : p)),
+      );
+      setSelectedPhoto((prev) =>
+        prev && prev.id === photo.id ? { ...prev, caption: clean } : prev,
+      );
+      showToast({ message: 'Catatan foto diperbarui.', tone: 'success' });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal memperbarui catatan foto.',
+        tone: 'danger',
+      });
+      throw err;
+    }
   };
 
   const handleDelete = async (photo: SessionPhoto) => {
-    await deleteSessionPhoto({ photo, isDemoMode: planner.isDemoMode });
-    setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
-    showToast({ message: 'Foto dokumentasi dihapus.', tone: 'info' });
+    try {
+      await deleteSessionPhoto({ photo, isDemoMode: planner.isDemoMode });
+      setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+      showToast({ message: 'Foto dokumentasi dihapus.', tone: 'info' });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error ? err.message : 'Gagal menghapus foto.',
+        tone: 'danger',
+      });
+      throw err;
+    }
   };
 
   const offline = planner.isOfflineSnapshot;

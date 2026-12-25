@@ -328,7 +328,13 @@ export function createOpenWaLidResolver(env, fetcher = fetch) {
   const session = env.get("OPENWA_SESSION_ID");
   const key = env.get("OPENWA_API_KEY");
   if (!url || !session || !key) return async () => null;
-  const base = new URL(url);
+  let base;
+  try {
+    base = new URL(url);
+  } catch {
+    return async () => null;
+  }
+  if (base.protocol !== "https:") return async () => null;
 
   return async (lid) => {
     try {

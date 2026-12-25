@@ -4,8 +4,9 @@
 
 | Area | Perintah / hasil aktual |
 | --- | --- |
+| Audit Dependensi (`expo-app`) | `npm audit --prefix expo-app` melaporkan **0 vulnerabilities** (`minimatch` >=11.0.23, `expo-symbols`/`react-native-reanimated`/`react-native-worklets` dihapus). |
 | TypeScript (`expo-app`) | `npm run typecheck --prefix expo-app` (`tsc --noEmit`) lulus tanpa error. |
-| Unit Test (`expo-app`) | `npm test --prefix expo-app` (`vitest run`) lulus **14/14 file (71/71 test)**: `mvp_planner` (12), `full_features_domain` (9), `google_calendar_and_visualizer` (8), `audit_bugfixes` (8), `note_blocks` (5), `full_features_services` (4), `mvp_data` (4), `session_documentation` (4), `announcement_parser` (4), `study_copilot` (4), `class_task_share` (3), `class_board_api` (2), `weekly_wrapped` (2), `ambient_sound` (2). |
+| Unit Test (`expo-app`) | `npm test --prefix expo-app` (`vitest run`) lulus **15/15 file (75/75 test)**: `mvp_planner` (12), `full_features_domain` (9), `google_calendar_and_visualizer` (8), `audit_bugfixes` (8), `note_blocks` (5), `full_features_services` (4), `mvp_data` (4), `session_documentation` (4), `announcement_parser` (4), `study_copilot` (4), `audit_hardening_regression` (4), `class_task_share` (3), `class_board_api` (2), `weekly_wrapped` (2), `ambient_sound` (2). |
 | Edge Functions (`supabase/functions`) | `node --test supabase/functions/*.test.mjs` lulus **11 lulus, 0 gagal, 1 dilewati** (skenario lokal Supabase Auth/worker OpenWA dilewati karena tidak ada stack Supabase lokal aktif). |
 
 ## Uji ulang dengan Docker aktif — 16 November 2026 (WIB)
