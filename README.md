@@ -32,22 +32,24 @@
 
 | Fitur | Deskripsi |
 | :--- | :--- |
-| **Penjadwal Otomatis 14 Hari (WIB)** | Menyusun sesi pengerjaan tugas ke dalam jam luang tanpa menabrak jadwal kuliah atau kegiatan rutin, lengkap dengan pratinjau dan konfirmasi atomik. |
-| **Quick-Start 30 Detik** | Onboarding cepat untuk pengguna baru dengan preset jam belajar & template tugas kuliah siap pakai. |
-| **Smart Subtask Breakdown** | Pecah tugas besar menjadi subtugas kecil yang terukur dengan progres otomatis. |
-| **Zero-Guilt Reschedule** | Tata ulang sesi belajar yang terlewat secara otomatis ke slot kosong berikutnya tanpa rasa bersalah. |
-| **Sesi Fokus Pomodoro + Ambient** | Timer fokus terintegrasi dengan pilihan suara ambient (hujan, kafe, brown noise, dll.) dan pencatatan progres langsung ke tugas. |
-| **Morning Brief 07:00 WIB & Pengingat** | Ringkasan agenda pagi dan pengingat tenggat otomatis melalui Email (Brevo) dan WhatsApp. |
-| **Impor & Bagikan Tugas Sekelas** | Bagikan daftar tugas mata kuliah ke teman sekelas lewat tautan atau kode impor sekali klik. |
+| **Penjadwal Otomatis 14 Hari (WIB)** | Menyusun sesi pengerjaan tugas ke dalam jam luang tanpa menabrak jadwal kuliah atau kegiatan rutin, lengkap dengan pratinjau, simulasi kapasitas/prioritas, dan konfirmasi atomik. |
+| **Workspace Tugas Ala Notion & Study Copilot** | Tampilan tugas **List**, **Board (Kanban)**, dan **Table**, catatan blok & checklist dengan *slash commands* (`/judul`, `/todo`, `/poin`, `/info`), template tugas matkul 1-klik, serta **Study Copilot** (*Outline*, *Estimate*, *Strategy*). |
+| **Auto-Input Tugas (Chat WA & OCR Foto)** | Tempel chat pengumuman grup WhatsApp atau unggah foto pengumuman untuk mengekstrak judul, mata kuliah, estimasi, dan tenggat tugas secara otomatis. |
+| **Quick-Start 30 Detik & Quick Search (`Ctrl+K`)** | Onboarding cepat dengan preset jam belajar dan pencarian global instan (`Ctrl+K`) untuk lompat ke tugas, sesi, atau halaman mana saja. |
+| **Smart Subtask Breakdown & Zero-Guilt Reschedule** | Pecah tugas besar menjadi subtugas terukur dan tata ulang sesi yang terlewat otomatis ke slot kosong berikutnya tanpa hukuman *streak*. |
+| **Sesi Fokus Pomodoro + Ambient & Foto Sesi** | Timer fokus dengan suara ambient, pencatatan *handoff note*, serta unggah dokumentasi foto per sesi yang terpin di kalender dan tersimpan di **Galeri Jadwal**. |
+| **Weekly Wrapped (IG Story & WA)** | Kartu ringkasan belajar mingguan dengan persona fokus, siap diekspor sebagai gambar **IG Story (9:16 PNG)** atau dibagikan ke WhatsApp. |
+| **Papan Tugas Kelas Real-Time (`/kelas/[code]`)** | Bagikan daftar tugas mata kuliah ke teman sekelas lewat tautan publik real-time berbasis **Supabase Realtime** atau kode impor sekali klik. |
+| **Morning Brief 07:00 WIB & Pengingat Otomatis** | Ringkasan agenda pagi dan pengingat tenggat otomatis melalui Email (Brevo) dan WhatsApp, plus notifikasi lokal dengan *Quiet Hours*. |
 | **Bot WhatsApp Interaktif** | Kelola tugas langsung dari chat WhatsApp menggunakan perintah cepat (`/tugas`, `/jadwal`, `/tambah`, `/selesai`, dll.). |
-| **Sinkronisasi Cloud & Mode Offline** | Login Google OAuth / Email via Supabase Auth, transaksi aman berbasis RLS + RPC ber-revisi, ekspor kalender `.ics` / Google Calendar, serta dukungan Mode Gelap & Terang. |
+| **Sinkronisasi Cloud & Mode Offline** | Login Google OAuth / Email via Supabase Auth, transaksi aman berbasis RLS + RPC ber-revisi, impor/ekspor kalender `.ics` & Google Calendar, serta Mode Gelap & Terang. |
 
 ---
 
 ## Tech Stack
 
 - **Frontend Utama (`expo-app/`)**: React Native `0.88`, Expo `58`, Expo Router, TypeScript, Vitest
-- **Backend & Database (`supabase/`)**: Supabase PostgreSQL, Row Level Security (RLS), Transactional RPC (`SECURITY DEFINER`), Supabase Auth (Google OAuth & Email), `pg_cron`
+- **Backend & Database (`supabase/`)**: Supabase PostgreSQL, Row Level Security (RLS), Transactional RPC (`SECURITY DEFINER`), Supabase Realtime, Supabase Storage, Supabase Auth (Google OAuth & Email), `pg_cron`
 - **Serverless & Automasi**: Supabase Edge Functions (`Deno`), Brevo Email API, OpenWA (WhatsApp Bot & Reminder)
 - **Hosting**: Vercel (Auto-deploy dari branch `main`)
 
@@ -58,13 +60,13 @@
 ```text
 WaktuTugas/
 ├── expo-app/                 # Aplikasi utama (Web, Android, iOS) — Expo Router + TypeScript
-│   ├── app/                  # Halaman & routing (tabs, auth, focus, task, time, schedule, privacy, terms)
-│   ├── src/                  # Domain planner, service Supabase, komponen UI, tema, audio ambient
-│   └── tests/                # Unit test Vitest (planner, data, audio, bugfix regression)
+│   ├── app/                  # Halaman & routing (tabs, welcome, setup, auth, task, time, schedule, session, gallery, insights, kelas/[code], whatsapp, account, privacy, terms)
+│   ├── src/                  # Domain planner & Study Copilot, service Supabase/Realtime/Storage/OCR, komponen UI, tema, audio ambient
+│   └── tests/                # 14 suite unit test Vitest (planner, copilot, wrapped, OCR parser, class board, session docs, audio, bugfix regression)
 ├── supabase/
-│   ├── migrations/           # Skema SQL, RLS policies, RPC atomik, subtasks, email & morning brief cron (001–010)
-│   └── functions/            # Edge Functions: whatsapp-bot, whatsapp-settings, send-task-reminders, send-morning-brief
-├── docs/                     # Dokumentasi API, panduan WhatsApp, progres, dan hasil uji
+│   ├── migrations/           # Skema SQL, RLS, RPC atomik, subtasks, email/morning brief cron, dokumentasi foto sesi, live class boards (001–012)
+│   └── functions/            # Edge Functions: whatsapp-bot, whatsapp-settings, send-task-reminders, send-morning-brief (+ suite test)
+├── docs/                     # Dokumentasi API, pemetaan fitur, panduan WhatsApp, catatan progres, dan hasil uji
 ├── lib/, android/, test/     # Implementasi awal versi Flutter (arsip / referensi)
 └── PRD_WaktuTugas_Ahmad_Turmudi_60324069.md
 ```
@@ -123,10 +125,12 @@ npm test
 3. `003_rpc.sql` — Snapshot & mutator RPC atomik ber-revisi (`expected_revision`)
 4. `004_whatsapp_reminders.sql` — Pengaturan dan log pengingat WhatsApp
 5. `005_subtasks.sql` — Dukungan subtugas dan progres otomatis
-6. `006_human_centered_update.sql` — Pembaruan skema untuk fitur ramah mahasiswa
+6. `006_human_centered_update.sql` — Pembaruan skema untuk fitur ramah mahasiswa (catatan, tautan referensi, `focus_mode`, `handoff_note`, `measured_focus_minutes`)
 7. `007_email_reminders.sql` & `008_reminder_cron.sql` — Pengingat email otomatis & jadwal `pg_cron`
 8. `009_allow_early_session_close.sql` — Penyelesaian sesi belajar lebih awal
 9. `010_morning_brief.sql` — Jadwal `pg_cron` Morning Brief 07:00 WIB
+10. `011_session_documentation.sql` — Tabel `session_photos` dan bucket Storage privat `session-docs` per pengguna untuk dokumentasi foto sesi
+11. `012_live_class_boards.sql` — Tabel `class_boards` dengan publikasi `supabase_realtime` dan RPC `increment_class_board_member` untuk tautan tugas kelas publik (`/kelas/[code]`)
 
 ### Edge Functions (`supabase/functions/`)
 - `whatsapp-bot` — Webhook penerima pesan WhatsApp & parser perintah

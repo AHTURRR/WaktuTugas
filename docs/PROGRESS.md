@@ -130,3 +130,25 @@ Pengguna menilai hasil pertama masih terlalu mirip dan mengizinkan arah visual b
 Hasil: 55 tes planner/UI/data lulus termasuk render screenshot 360/412 dp pada skala 1.0/1.8, kontras panel/CTA baru, keyboard, offline/loading, kosong, judul panjang, preview basi, form dan progres. flutter analyze tanpa masalah; format 41 file 0 perubahan; diff --check bersih. Chrome main berhasil berjalan. APK release berhasil (57.8 MB) dan disalin sebagai build/app/outputs/flutter-apk/WaktuTugas-StudioFokus.apk dengan hash terverifikasi. Build memakai signing debug existing untuk demo lokal.
 
 Catatan build: --release --no-pub awalnya memakai registrant integration_test debug yang basi. Flutter build apk --release tanpa --no-pub menyegarkan registrasi sesuai mode release dan berhasil; tidak mengubah konfigurasi atau dependency. Bukti: docs/design/studio-fokus-review.html (17 pasangan dan 13 state), docs/design/studio-fokus-audit.md. Android fisik, TalkBack, IME Android dan backend hidup belum diverifikasi.
+
+## Migrasi Expo + Supabase & Gelombang Fitur Desember 2026 — 25 Desember 2026 (WIB)
+
+Status: Pengembangan aktif telah bermigrasi penuh ke **Expo / React Native + TypeScript** (`expo-app/`) dengan deploy web otomatis di **Vercel** (`https://waktutugas.vercel.app`) dan backend **Supabase** (`supabase/migrations/001`–`012` + 4 Edge Functions). Versi Flutter (`lib/`, `android/`, `test/`) disimpan sebagai arsip/referensi.
+
+Ringkasan pencapaian utama Desember 2026:
+- **Core Expo & Auth (6–8 Des 2026):** Landing page web & onboarding carousel mobile, jembatan OAuth `/auth/callback` untuk Expo Go, halaman publik `/privacy` & `/terms`, *Morning Brief* 07:00 WIB (`010_morning_brief.sql` + `send-morning-brief`), berbagi & impor tugas sekelas, Studio Fokus Pomodoro + suara ambient, serta perapihan UI compact (*floating pill dock*, date/time picker high-contrast, `safeGoBack`, `getLatestRevision`).
+- **Dokumentasi Foto Sesi & Galeri (22 Des 2026):** Migrasi `011_session_documentation.sql` (`session_photos` + bucket Storage privat `session-docs`), unggah foto dokumentasi per sesi, pin foto pada kalender jadwal, dan halaman galeri (`app/gallery.tsx`).
+- **Workspace Ala Notion & Produktivitas (22–23 Des 2026):**
+  - Block notes & checklist dengan *slash commands* (`TaskNoteWorkspace.tsx`, `noteBlocks.ts`).
+  - Switcher tampilan tugas **List / Board (Kanban) / Table** (`TasksBoardView.tsx`, `TasksTableView.tsx`) dan template tugas matkul 1-klik.
+  - **Quick Search (`Ctrl+K`)** global (`QuickSearchModal.tsx`).
+  - **Auto-Input Tugas** dari chat pengumuman WA & OCR foto pengumuman (`SmartImportModal.tsx`, `announcementOcr.ts`, `announcementParser.ts`).
+  - **Live Public Class Task Links (`/kelas/[code]`)** berbasis Supabase Realtime (`012_live_class_boards.sql`, `classBoardApi.ts`, `app/kelas/[code].tsx`).
+  - **Weekly Wrapped** dengan ekspor gambar **IG Story (9:16 PNG)** & kartu WA (`WeeklyWrappedModal.tsx`, `weeklyWrapped.ts`, `wrappedImageExporter.ts`).
+  - **Study Copilot Bar** kontekstual (*Outline*, *Estimate*, *Strategy*) di workspace tugas (`studyCopilot.ts`).
+
+Verifikasi terbaru (25 Desember 2026):
+- `npm run typecheck --prefix expo-app` (`tsc --noEmit`): lulus tanpa error.
+- `npm test --prefix expo-app` (`vitest run`): **14/14 file, 71/71 test lulus**.
+- `node --test supabase/functions/*.test.mjs`: **11/12 lulus, 0 gagal, 1 dilewati** (skenario integrasi Supabase lokal yang memerlukan Docker/stack lokal).
+- Dokumentasi (`README.md`, `docs/FEATURE_MAP.md`, `docs/PROGRESS.md`, `docs/TEST_RESULTS.md`) disinkronkan dengan state `main` terbaru.
